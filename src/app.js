@@ -25,6 +25,15 @@ import {
   getAvailableUnlockOptions,
 } from "./strategyGenerator.js";
 import { weaponRecordToSimulator } from "./weaponImport.js";
+import {
+  saveDraft,
+  loadDraft,
+  clearDraft,
+  applyDraft,
+  collectDraft,
+  buildShareHash,
+  parseShareHash,
+} from "./statePersistence.js";
 import { escapeHtml, metric, metricDelta, renderList, renderPills } from "./renderUtils.js";
 import { readImageDimensions } from "./imageValidation.js";
 import {
@@ -452,6 +461,7 @@ function renderItemFields() {
 
 // 恢复模拟器默认值（角色属性 / 武器 / 道具变化 / 场景 / 战斗上下文 / 取整模式）
 function restoreSimulatorDefaults() {
+  pushUndo();
   state.stats = { ...DEFAULT_STATS };
   state.weapon = structuredClone(DEFAULT_WEAPON);
   state.itemDelta = { ...DEFAULT_ITEM_DELTA };
@@ -499,6 +509,7 @@ function findCatalogWeaponRecord(nameKey) {
 // 从图鉴/攻略把官方武器带入模拟器，并显示来源
 function importWeaponToSimulator(record) {
   if (!record || record.kind !== "weapon") return;
+  pushUndo();
   const weapon = weaponRecordToSimulator(record);
   const locEntry = state.officialLocalization?.entries?.[record.nameKey];
   weapon.name = locEntry ? `${locEntry.cnName}（${locEntry.enName}）` : record.nameKey;
@@ -1846,6 +1857,7 @@ function findCharacterIdByName(name) {
 function applyParsedSimulatorData(parsed) {
   parsed = normalizeParsedSimulatorData(parsed);
   if (!parsed || typeof parsed !== "object") return false;
+  pushUndo();
   let changed = false;
 
   const matchedCharacterId =
@@ -2337,6 +2349,7 @@ function bindControls() {
   });
 
   $("#reset-item").addEventListener("click", () => {
+    pushUndo();
     state.itemDelta = { ...DEFAULT_ITEM_DELTA };
     renderItemFields();
     renderResults();
@@ -2366,6 +2379,7 @@ function bindControls() {
   });
 
   $("#load-example").addEventListener("click", () => {
+    pushUndo();
     state.stats = {
       maxHp: 65,
       hpRegen: 0,
@@ -2437,7 +2451,6 @@ function bindControls() {
     state.strategyUnlock = "allowUnlocks";
     state.strategyPreference = "ranged";
     state.simulatorCharacter = "lucky";
-    window.location.hash = "#simulator";
     render();
   });
 
@@ -2449,6 +2462,38 @@ function bindControls() {
   // 恢复默认
   const restoreBtn = $("#sim-restore-defaults");
   if (restoreBtn) restoreBtn.addEventListener("click", () => restoreSimulatorDefaults());
+
+  // P2-3：撤销 / 分享链接 / 清除数据
+  const undoBtn = $("#sim-undo");
+  if (undoBtn) undoBtn.addEventListener("click", () => undoLast());
+
+  const shareBtn = $("#sim-share");
+  if (shareBtn)
+    shareBtn.addEventListener("click", async () => {
+      const url = `${window.location.origin}${window.location.pathname}${window.location.search}${buildShareHash(state)}`;
+      const copied = await copyTextToClipboard(url);
+      shareBtn.textContent = copied ? "已复制分享链接" : "复制失败，请手动复制";
+      setTimeout(() => {
+        shareBtn.textContent = "分享链接";
+      }, 2000);
+    });
+
+  const clearDataBtn = $("#sim-clear-data");
+  if (clearDataBtn)
+    clearDataBtn.addEventListener("click", () => {
+      pushUndo();
+      clearDraft();
+      resetStateToDefaults();
+      window.location.hash = "#simulator";
+      syncAppRoute();
+      render();
+      // 取消 render 排入的防抖保存，让「清除」后存储真正为空。
+      cancelDraftSave();
+      clearDataBtn.textContent = "已清除";
+      setTimeout(() => {
+        clearDataBtn.textContent = "清除数据";
+      }, 2000);
+    });
 
   // P2-1：数据加载失败 / 页面渲染失败的重试入口（事件委托，按钮为动态生成）。
   document.addEventListener("click", (event) => {
@@ -2509,6 +2554,7 @@ function render() {
   renderWeaponSource();
   renderScreenshotParseOutput();
   renderResults();
+  scheduleDraftSave();
 }
 
 // 构建产物会生成 data/manifest.json（逻辑名 -> 内容哈希路径）。
@@ -2712,8 +2758,126 @@ function renderDataRetryRow(datasets) {
   `;
 }
 
+// P2-3：初始状态恢复——URL 分享参数 > localStorage 草稿 > 默认值。
+function restoreInitialState(hashWins = false) {
+  const shared = parseShareHash(window.location.hash);
+  if (shared.ok && shared.draft) {
+    applyDraft(state, shared.draft);
+    return;
+  }
+  const saved = loadDraft();
+  if (!saved.ok || !saved.draft) return;
+  applyDraft(state, saved.draft);
+  if (hashWins) {
+    // URL 明确指示页面时：页面跟随 URL，草稿只提供数值
+    state.activePage = routePageFromHash(window.location.hash);
+    if (!pageIds.includes(state.activePage)) state.activePage = "compendium";
+  } else if (state.activePage !== "guide") {
+    // 首次打开无 hash：把 hash 同步为草稿所在页面
+    window.history.replaceState(null, "", `#${state.activePage}`);
+  }
+}
+
+// P2-3：防抖草稿保存——render 后 500ms 写入 localStorage。
+let draftSaveTimer = 0;
+function scheduleDraftSave() {
+  if (draftSaveTimer) return;
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = 0;
+    saveDraft(state);
+  }, 500);
+}
+
+function cancelDraftSave() {
+  if (draftSaveTimer) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = 0;
+  }
+}
+
+// P2-3：撤销栈——离散操作（载入示例 / 恢复默认 / 清除 / 带入武器 / OCR 填入）
+// 前压入当前草稿，最多保留 20 步。
+const undoStack = [];
+const UNDO_LIMIT = 20;
+
+function pushUndo() {
+  undoStack.push(collectDraft(state));
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  updateUndoButton();
+}
+
+function updateUndoButton() {
+  const button = $("#sim-undo");
+  if (button) button.disabled = undoStack.length === 0;
+}
+
+function undoLast() {
+  const previous = undoStack.pop();
+  if (!previous) return;
+  applyDraft(state, previous);
+  updateUndoButton();
+  render();
+}
+
+// P2-3：一键恢复默认——清除草稿并把模拟器相关状态全部重置为默认值。
+function resetStateToDefaults() {
+  state.activePage = "simulator";
+  state.compendiumPage = "overview";
+  state.compendiumTab = "characters";
+  state.compendiumSearch = "";
+  state.compendiumSearchDraft = "";
+  state.compendiumDlcFilter = "all";
+  state.compendiumTierFilter = "all";
+  state.compendiumUnlockFilter = "all";
+  state.stats = { ...DEFAULT_STATS };
+  state.weapon = structuredClone(DEFAULT_WEAPON);
+  state.itemDelta = { ...DEFAULT_ITEM_DELTA };
+  state.combatContext = { ...DEFAULT_COMBAT_CONTEXT };
+  state.roundingMode = "none";
+  state.scenarioId = "normalWave";
+  state.itemEffectId = "none";
+  state.strategyCharacter = "ranger";
+  state.strategyMode = "normal20";
+  state.strategyDanger = "danger0";
+  state.strategyDlc = "allowDlc";
+  state.strategyUnlock = "allowUnlocks";
+  state.strategyPreference = "stable";
+  state.simulatorCharacter = "ranger";
+  state.simulatorMode = "basic";
+  state.simulatorWeaponSource = "";
+  state.invalidFields = {};
+}
+
+// P2-3：剪贴板写入，Clipboard API 不可用时回退 execCommand。
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 回退到下方 execCommand 方案
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  textarea.remove();
+  return copied;
+}
+
 bindControls();
+const hadHash = Boolean(window.location.hash);
 syncAppRoute();
+restoreInitialState(hadHash);
 render();
 loadOfficialCatalog();
 loadOfficialLocalization();

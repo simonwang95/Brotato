@@ -33,6 +33,7 @@ const BROWSER_SRC_FILES = [
   "renderUtils.js",
   "scenarioCalculator.js",
   "scenarioData.js",
+  "statePersistence.js",
   "strategyData.js",
   "strategyGenerator.js",
   "weaponImport.js",

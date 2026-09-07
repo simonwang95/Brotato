@@ -22,10 +22,6 @@
         </div>
         <div class="topbar-actions">
           <img class="app-icon" src="./data/assets/characters/character_well_rounded.webp" alt="土豆兄弟图标" />
-          <div class="toolbar">
-            <button id="load-example" type="button">载入示例</button>
-            <button id="reset-item" class="secondary" type="button">清空道具变化</button>
-          </div>
         </div>
       </header>
 
@@ -103,7 +99,12 @@
           </div>
           <p class="sim-mode-hint" id="sim-mode-hint">基础模式只保留核心输入；高级参数默认折叠，展开后保留当前值。</p>
           <div class="sim-toolbar-actions">
+            <button type="button" id="load-example">载入示例</button>
+            <button type="button" id="reset-item" class="secondary">清空道具变化</button>
             <button type="button" id="sim-restore-defaults" class="secondary">恢复默认</button>
+            <button type="button" id="sim-undo" class="secondary" disabled>撤销</button>
+            <button type="button" id="sim-share" class="secondary">分享链接</button>
+            <button type="button" id="sim-clear-data" class="secondary">清除数据</button>
           </div>
         </div>
         <section class="panel screenshot-panel">

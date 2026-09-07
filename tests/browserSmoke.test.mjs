@@ -530,6 +530,68 @@ async function main() {
       ok("localization 单独失败 → 降级横幅，页面仍可用");
     }
 
+    // --- P2-3：草稿保存 / 恢复 / 分享 / 撤销 ---
+    {
+      await page.goto(`${base}/index.html?cb=p23a#simulator`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#stats-fields input[type=number]", { timeout: 15000 });
+      const maxHpInput = page.locator("#stats-fields input[type=number]").first();
+      await maxHpInput.fill("150");
+      await page.waitForTimeout(900); // 等防抖保存（500ms）
+      const stored = await page.evaluate(() => localStorage.getItem("brotato-lab-draft-v1"));
+      assert.ok(stored, "输入后应把草稿存入 localStorage");
+      assert.ok(stored.includes('"maxHp":150'), `草稿应含 maxHp=150（实际：${stored.slice(0, 160)}）`);
+      ok("草稿防抖保存到 localStorage");
+
+      await page.goto(`${base}/index.html?cb=p23b#simulator`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#stats-fields input[type=number]", { timeout: 15000 });
+      const restoredValue = await page.locator("#stats-fields input[type=number]").first().inputValue();
+      assert.equal(restoredValue, "150", "刷新后 maxHp 应从草稿恢复");
+      ok("刷新后恢复最近草稿");
+
+      // 分享链接：点击 #sim-share 复制，再打开该链接
+      await page.evaluate(() => {
+        window.__capturedShare = null;
+        navigator.clipboard.writeText = (text) => { window.__capturedShare = text; return Promise.resolve(); };
+      });
+      await page.click("#sim-share");
+      await page.waitForFunction(() => window.__capturedShare !== null, { timeout: 5000 });
+      const shareUrl = await page.evaluate(() => window.__capturedShare);
+      assert.ok(shareUrl && shareUrl.includes("#simulator?"), `分享链接应含模拟器参数（实际：${shareUrl}）`);
+      const hashIdx = shareUrl.indexOf("#");
+      const sharePath = (hashIdx >= 0 ? shareUrl.slice(0, hashIdx) : shareUrl).split("?")[0]; // 去掉原 query 避免双 ?
+      const shareFragment = hashIdx >= 0 ? shareUrl.slice(hashIdx) : ""; // 保留 # 前缀
+      await page.goto(`${sharePath}?cb=share${shareFragment}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#stats-fields input[type=number]", { timeout: 15000 });
+      const sharedValue = await page.locator("#stats-fields input[type=number]").first().inputValue();
+      assert.equal(sharedValue, "150", "打开分享链接应恢复 maxHp=150");
+      ok("分享链接恢复模拟器参数");
+
+      // 坏分享参数不污染状态
+      await page.goto(`${base}/index.html?cb=bogus#simulator?c=bogus&m=bogus`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#simulator-character", { timeout: 15000 });
+      const charValue = await page.locator("#simulator-character").inputValue();
+      assert.equal(charValue, "ranger", "非法角色参数应回退默认");
+      ok("坏分享参数回退默认");
+
+      // 清除数据：localStorage 清空 + 输入恢复默认
+      await page.click("#sim-clear-data");
+      await page.waitForTimeout(900);
+      const afterClear = await page.evaluate(() => localStorage.getItem("brotato-lab-draft-v1"));
+      assert.equal(afterClear, null, "清除后 localStorage 草稿应为空");
+      const clearedValue = await page.locator("#stats-fields input[type=number]").first().inputValue();
+      assert.equal(clearedValue, String(DEFAULT_STATS.maxHp), "清除后 maxHp 应恢复默认值");
+      ok("清除数据清空存储并恢复默认");
+
+      // 撤销：改值 → 恢复默认 → 撤销应还原改过的值
+      await maxHpInput.fill("150");
+      await page.waitForTimeout(900);
+      await page.click("#sim-restore-defaults");
+      await page.click("#sim-undo");
+      const undoneValue = await page.locator("#stats-fields input[type=number]").first().inputValue();
+      assert.equal(undoneValue, "150", "撤销应恢复恢复默认之前的值");
+      ok("撤销还原上一状态");
+    }
+
     // --- 错误降级：OCR API 不可用时不应崩溃 ---
     // 静态服务器没有 /api/parse-screenshot，页面加载时若尝试调用应优雅降级。
     // 通过确认页面无未捕获异常来验证。
