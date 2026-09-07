@@ -25,6 +25,7 @@ const BROWSER_SRC_FILES = [
   "app.js",
   "calculator.js",
   "compendium.js",
+  "dataValidation.js",
   "fieldSchema.js",
   "imageValidation.js",
   "officialCatalog.js",

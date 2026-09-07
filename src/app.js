@@ -36,6 +36,13 @@ import {
   labelMap,
   validateNumberValue,
 } from "./fieldSchema.js";
+import {
+  validateOfficialCatalog,
+  validateOfficialEffectDecoding,
+  validateOfficialLocalization,
+  validateOfficialUnlocks,
+} from "./dataValidation.js";
+
 
 // 标签统一来自 fieldSchema 注册表，保证 UI 文案与约束同源（P1-3）。
 const statLabels = labelMap(STAT_FIELD_SCHEMAS);
@@ -100,12 +107,16 @@ const state = {
   simulatorWeaponSource: "",
   officialCatalog: null,
   catalogLoadState: "loading",
+  catalogLoadError: "",
   officialLocalization: null,
   localizationLoadState: "loading",
+  localizationLoadError: "",
   officialUnlocks: null,
   unlocksLoadState: "loading",
+  unlocksLoadError: "",
   officialEffectDecoding: null,
   effectDecodingLoadState: "loading",
+  effectDecodingLoadError: "",
   activePage: "guide",
   compendiumPage: "overview",
   compendiumTab: "characters",
@@ -874,17 +885,18 @@ function renderCompendiumTabs() {
     state.compendiumPage === "overview",
   );
 
+  // P2-2：这些是导航链接而非切换按钮，用 aria-current 表达当前项（aria-pressed 语义不匹配）。
   document.querySelectorAll("[data-compendium-home]").forEach((button) => {
     const isActive = state.compendiumPage === "overview";
     button.classList.toggle("active", isActive);
-    button.setAttribute("aria-pressed", String(isActive));
+    button.setAttribute("aria-current", isActive ? "true" : "false");
   });
 
   document.querySelectorAll("[data-compendium-tab]").forEach((button) => {
     const isActive =
       state.compendiumPage === "detail" && button.dataset.compendiumTab === state.compendiumTab;
     button.classList.toggle("active", isActive);
-    button.setAttribute("aria-pressed", String(isActive));
+    button.setAttribute("aria-current", isActive ? "true" : "false");
   });
 }
 
@@ -901,22 +913,48 @@ function clearCompendiumSearchState() {
   if (searchInput) searchInput.value = "";
 }
 
+function parseCompendiumHash(hash) {
+  // P2-1：用 URLSearchParams 解析图鉴 hash。
+  // 旧实现直接对原始 query 调 decodeURIComponent，畸形百分号编码（如 #...?q=%E0%A4%A）
+  // 会抛 URIError 并阻断初始化；URLSearchParams 按 form-urlencoded 规范把坏编码替换为
+  // U+FFFD 而不抛错，外层再包 try/catch 回退到安全默认值。
+  const match = hash.match(/^#compendium\/([^?]+)/);
+  const tabId = match?.[1];
+  let search;
+  const queryIndex = hash.indexOf("?");
+  if (queryIndex !== -1) {
+    try {
+      search = new URLSearchParams(hash.slice(queryIndex + 1)).get("q") ?? undefined;
+    } catch {
+      search = undefined;
+    }
+  }
+  return { tabId, search };
+}
+
 function syncCompendiumRoute() {
-  const [, tabId] = window.location.hash.match(/^#compendium\/([^?]+)/) ?? [];
-  const query = window.location.hash.match(/[?&]q=([^&]+)/)?.[1];
   const previousPage = state.compendiumPage;
   const previousTab = state.compendiumTab;
+  let tabId;
+  let search;
+  try {
+    ({ tabId, search } = parseCompendiumHash(window.location.hash));
+  } catch {
+    // 任何解析异常都回退到安全默认：总览页、无搜索词。
+    tabId = undefined;
+    search = undefined;
+  }
 
   if (compendiumTabIds.includes(tabId)) {
     state.compendiumPage = "detail";
     const tabChanged = previousTab !== tabId;
     state.compendiumTab = tabId;
     if (tabChanged) state.compendiumVisibleCount = 24;
-    if (query !== undefined) {
-      state.compendiumSearch = decodeURIComponent(query);
-      state.compendiumSearchDraft = state.compendiumSearch;
+    if (search !== undefined) {
+      state.compendiumSearch = search;
+      state.compendiumSearchDraft = search;
       const searchInput = $("#compendium-search");
-      if (searchInput) searchInput.value = state.compendiumSearch;
+      if (searchInput) searchInput.value = search;
     } else if (previousPage !== "detail" || previousTab !== tabId) {
       clearCompendiumSearchState();
     }
@@ -974,17 +1012,19 @@ function renderCompendium() {
 
   renderCompendiumTabs();
 
-  if (
-    state.catalogLoadState === "loading" ||
-    state.localizationLoadState === "loading" ||
-    state.unlocksLoadState === "loading"
-  ) {
-    output.innerHTML = `<div class="empty-state">正在载入官方目录、中文本地化和解锁证据。</div>`;
+  // P2-1：按数据集区分加载状态。
+  // catalog 为必需数据：失败时展示带「重试」按钮的错误态；
+  // localization/unlocks 可降级：失败时展示降级横幅（暂以英文名展示 / 解锁状态可能不完整），页面仍可用。
+  const loadingNames = failedDatasetNames(["catalog", "localization", "unlocks"], "loading");
+  const degradedBanners = renderDataStatusBanners(["localization", "unlocks"]);
+
+  if (loadingNames.length) {
+    output.innerHTML = renderDataLoadingState(loadingNames);
     return;
   }
 
   if (state.catalogLoadState === "error") {
-    output.innerHTML = `<div class="empty-state">官方目录未载入，暂时无法展示武器/物品完整价格图鉴。</div>`;
+    output.innerHTML = renderDataErrorState("catalog", state.catalogLoadError);
     return;
   }
 
@@ -1012,7 +1052,10 @@ function renderCompendium() {
   };
 
   if (state.compendiumPage === "overview") {
-    output.innerHTML = renderCompendiumOverview(compendium);
+    output.innerHTML = `
+      ${degradedBanners}
+      ${renderCompendiumOverview(compendium)}
+    `;
     return;
   }
 
@@ -1026,6 +1069,7 @@ function renderCompendium() {
   const hasMore = filtered.length > visible.length;
 
   output.innerHTML = `
+    ${degradedBanners}
     <div class="compendium-page-actions">
       <a class="button secondary" href="#compendium" data-compendium-home>返回总览</a>
     </div>
@@ -1286,10 +1330,20 @@ function renderStrategyGuide() {
     preferenceId: state.strategyPreference,
   });
   const output = $("#strategy-output");
-  const catalogNote =
+  // P2-1：各官方数据文件的载入状态以纯文本展示（renderList 会转义，不能内嵌按钮 HTML）。
+  const dataStatusNotes = [
     state.catalogLoadState === "loaded" && state.officialCatalog
       ? `官方目录已载入：${state.officialCatalog.summary.total} 条记录，原版 ${state.officialCatalog.summary.byPackage.base} 条，深海魔怪 ${state.officialCatalog.summary.byPackage.abyssalTerrors} 条。`
-      : "官方目录未载入时，攻略仍使用手写数据；启动本地服务后会自动补全官方元数据。";
+      : state.catalogLoadState === "error"
+        ? `官方目录未载入${state.catalogLoadError ? `（${state.catalogLoadError}）` : ""}：攻略使用手写数据。`
+        : "官方目录载入中；未载入时，攻略仍使用手写数据。",
+    state.localizationLoadState === "error"
+      ? `中文本地化未载入${state.localizationLoadError ? `（${state.localizationLoadError}）` : ""}：暂以英文名展示。`
+      : null,
+    state.effectDecodingLoadState === "error"
+      ? `效果解码清单未载入${state.effectDecodingLoadError ? `（${state.effectDecodingLoadError}）` : ""}：部分效果说明可能缺失。`
+      : null,
+  ].filter(Boolean);
 
   output.innerHTML = `
     <section class="guide-hero">
@@ -1353,7 +1407,9 @@ function renderStrategyGuide() {
 
     <section class="source-section">
       <h3>资料状态</h3>
-      ${renderList([...guide.optionNotes, ...guide.sourceNotes, catalogNote])}
+      ${renderList([...guide.optionNotes, ...guide.sourceNotes, ...dataStatusNotes])}
+      ${renderDataRetryRow(["catalog", "localization", "effectDecoding"])}
+
     </section>
   `;
 }
@@ -2383,12 +2439,50 @@ function bindControls() {
   // 恢复默认
   const restoreBtn = $("#sim-restore-defaults");
   if (restoreBtn) restoreBtn.addEventListener("click", () => restoreSimulatorDefaults());
+
+  // P2-1：数据加载失败 / 页面渲染失败的重试入口（事件委托，按钮为动态生成）。
+  document.addEventListener("click", (event) => {
+    const retryDataBtn = event.target.closest("[data-retry-data]");
+    if (retryDataBtn) {
+      retryDataLoad(retryDataBtn.dataset.retryData);
+      return;
+    }
+    if (event.target.closest("[data-retry-render]")) {
+      render();
+    }
+  });
 }
 
 // 按需渲染：只渲染当前激活页面的重内容（攻略 / 图鉴），避免构建隐藏页面 DOM。
+// P2-1：某个页面渲染抛异常时，展示带「重试」按钮的错误态，
+// 避免整个应用白屏或残留上一个页面的内容。
+function renderPageFailure(target, error) {
+  if (!target) return;
+  const detail = error?.message ? `：${escapeHtml(error.message)}` : "";
+  target.innerHTML = `
+    <div class="empty-state data-error" role="alert">
+      <p>页面渲染失败${detail}。</p>
+      <button class="button" type="button" data-retry-render>重试渲染</button>
+    </div>
+  `;
+}
+
 function renderActivePageContent() {
-  if (state.activePage === "guide") renderStrategyGuide();
-  else if (state.activePage === "compendium") renderCompendium();
+  if (state.activePage === "guide") {
+    try {
+      renderStrategyGuide();
+    } catch (error) {
+      console.error("Failed to render strategy guide", error);
+      renderPageFailure($("#strategy-output"), error);
+    }
+  } else if (state.activePage === "compendium") {
+    try {
+      renderCompendium();
+    } catch (error) {
+      console.error("Failed to render compendium", error);
+      renderPageFailure($("#compendium-output"), error);
+    }
+  }
 }
 
 function render() {
@@ -2418,15 +2512,41 @@ function loadManifest() {
   return manifestPromise;
 }
 
+// P2-1：四个官方数据文件载入后先做 schema 校验（validateOfficial*），
+// 通过才写入 state；校验失败按加载失败处理（降级/错误态），避免畸形数据进入页面。
+const DATASET_VALIDATORS = {
+  catalog: validateOfficialCatalog,
+  localization: validateOfficialLocalization,
+  unlocks: validateOfficialUnlocks,
+  // 键名必须与 loadDataFile 的派生规则一致（"official-effect-decoding.json" → "effect-decoding"）。
+  "effect-decoding": validateOfficialEffectDecoding,
+};
+
 async function loadDataFile(logicalName, fallbackPath) {
   const manifest = await loadManifest();
   const path = manifest?.files?.[logicalName] ?? fallbackPath;
   const response = await fetch(path);
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${path}`);
-  return response.json();
+  const data = await response.json();
+  const dataset = logicalName.replace("official-", "").replace(".json", "");
+  const validation = DATASET_VALIDATORS[dataset](data);
+  if (!validation.ok) {
+    throw new Error(`数据校验失败：${validation.errors.slice(0, 3).join("；")}`);
+  }
+  return data;
+}
+
+// P2-1：把加载异常转成用户可读的错误说明（用于错误态 / 降级横幅展示）。
+function describeLoadError(error) {
+  if (error instanceof TypeError) return "网络错误";
+  if (error instanceof SyntaxError) return "数据格式错误";
+  if (error instanceof Error && error.message) return error.message;
+  return "未知错误";
 }
 
 async function loadOfficialCatalog() {
+  state.catalogLoadState = "loading";
+  state.catalogLoadError = "";
   try {
     state.officialCatalog = await loadDataFile("official-catalog.json", "/data/official-catalog.json");
     state.catalogLoadState = "loaded";
@@ -2434,12 +2554,15 @@ async function loadOfficialCatalog() {
     console.warn("Failed to load official catalog", error);
     state.officialCatalog = null;
     state.catalogLoadState = "error";
+    state.catalogLoadError = describeLoadError(error);
   }
 
   renderActivePageContent();
 }
 
 async function loadOfficialLocalization() {
+  state.localizationLoadState = "loading";
+  state.localizationLoadError = "";
   try {
     state.officialLocalization = await loadDataFile("official-localization.json", "/data/official-localization.json");
     state.localizationLoadState = "loaded";
@@ -2447,12 +2570,15 @@ async function loadOfficialLocalization() {
     console.warn("Failed to load official localization", error);
     state.officialLocalization = null;
     state.localizationLoadState = "error";
+    state.localizationLoadError = describeLoadError(error);
   }
 
   renderActivePageContent();
 }
 
 async function loadOfficialUnlocks() {
+  state.unlocksLoadState = "loading";
+  state.unlocksLoadError = "";
   try {
     state.officialUnlocks = await loadDataFile("official-unlocks.json", "/data/official-unlocks.json");
     state.unlocksLoadState = "loaded";
@@ -2460,12 +2586,15 @@ async function loadOfficialUnlocks() {
     console.warn("Failed to load official unlocks", error);
     state.officialUnlocks = null;
     state.unlocksLoadState = "error";
+    state.unlocksLoadError = describeLoadError(error);
   }
 
   if (state.activePage === "compendium") renderCompendium();
 }
 
 async function loadOfficialEffectDecoding() {
+  state.effectDecodingLoadState = "loading";
+  state.effectDecodingLoadError = "";
   try {
     state.officialEffectDecoding = await loadDataFile("official-effect-decoding.json", "/data/official-effect-decoding.json");
     state.effectDecodingLoadState = "loaded";
@@ -2473,9 +2602,90 @@ async function loadOfficialEffectDecoding() {
     console.warn("Failed to load official effect decoding", error);
     state.officialEffectDecoding = null;
     state.effectDecodingLoadState = "error";
+    state.effectDecodingLoadError = describeLoadError(error);
   }
 
   renderActivePageContent();
+}
+
+// P2-1：重试入口 —— 加载失败后重新执行对应数据集的加载（成功后自动重渲染）。
+const dataLoaders = {
+  catalog: loadOfficialCatalog,
+  localization: loadOfficialLocalization,
+  unlocks: loadOfficialUnlocks,
+  effectDecoding: loadOfficialEffectDecoding,
+};
+
+function retryDataLoad(dataset) {
+  const loader = dataLoaders[dataset];
+  if (loader) loader();
+}
+
+const DATASET_LABELS = {
+  catalog: "官方目录",
+  localization: "中文本地化",
+  unlocks: "解锁证据",
+  effectDecoding: "效果解码清单",
+};
+
+function failedDatasetNames(datasets, status) {
+  return datasets
+    .filter((dataset) => state[`${dataset}LoadState`] === status)
+    .map((dataset) => DATASET_LABELS[dataset]);
+}
+
+function renderDataLoadingState(loadingNames) {
+  const text = `正在载入${loadingNames.join("、")}。`;
+  return `<div class="empty-state data-loading" role="status">${escapeHtml(text)}</div>`;
+}
+
+function renderDataErrorState(dataset, error) {
+  const label = DATASET_LABELS[dataset];
+  const detail = error ? `（${escapeHtml(error)}）` : "";
+  return `
+    <div class="empty-state data-error" role="alert">
+      <p>${label}载入失败${detail}，暂时无法展示完整图鉴。</p>
+      <button class="button" type="button" data-retry-data="${dataset}">重试载入${label}</button>
+    </div>
+  `;
+}
+
+function renderDataStatusBanners(datasets) {
+  return datasets
+    .filter((dataset) => state[`${dataset}LoadState`] === "error")
+    .map((dataset) => {
+      const label = DATASET_LABELS[dataset];
+      const error = state[`${dataset}LoadError`];
+      const detail = error ? `（${escapeHtml(error)}）` : "";
+      const degradedNote =
+        dataset === "localization"
+          ? "，暂以英文名展示"
+          : dataset === "unlocks"
+            ? "，解锁状态可能不完整"
+            : "";
+      return `
+        <div class="data-degraded" role="status">
+          <p>${label}未载入${detail}${degradedNote}。</p>
+          <button class="button secondary" type="button" data-retry-data="${dataset}">重试</button>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderDataRetryRow(datasets) {
+  const failed = datasets.filter((dataset) => state[`${dataset}LoadState`] === "error");
+  if (!failed.length) return "";
+  return `
+    <div class="data-retry-row">
+      ${failed
+        .map(
+          (dataset) =>
+            `<button class="button secondary" type="button" data-retry-data="${dataset}">重试载入${DATASET_LABELS[dataset]}</button>`,
+        )
+        .join("")}
+    </div>
+  `;
 }
 
 bindControls();

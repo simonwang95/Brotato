@@ -144,13 +144,20 @@ async function handleParseScreenshot(request, response) {
     return;
   }
 
-  const result = await parseScreenshotWithOpenAi({
-    env: loadAiConfig(),
-    imageDataUrl: payload.imageDataUrl,
-    selectedCharacter: payload.selectedCharacter,
-    cropped: payload.cropped === true,
-    clientIp: normalizeLoopbackIp(request.socket?.remoteAddress),
-  });
+  let result;
+  try {
+    result = await parseScreenshotWithOpenAi({
+      env: loadAiConfig(),
+      imageDataUrl: payload.imageDataUrl,
+      selectedCharacter: payload.selectedCharacter,
+      cropped: payload.cropped === true,
+      clientIp: normalizeLoopbackIp(request.socket?.remoteAddress),
+    });
+  } catch {
+    // parseScreenshotWithOpenAi 约定不 reject；这里是防御性兜底，
+    // 避免未捕获的 rejection 导致进程崩溃。
+    result = { status: 500, body: { error: "内部错误。", code: "INTERNAL_ERROR" } };
+  }
   sendJson(response, result.status, result.body);
 }
 

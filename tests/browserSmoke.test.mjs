@@ -459,6 +459,77 @@ async function main() {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.waitForTimeout(200);
 
+    // --- P2-1：畸形 hash（非法百分号编码）不应崩溃 ---
+    // 旧实现对原始 query 调 decodeURIComponent，#compendium/weapons?q=%E0%A4%A
+    // 会抛 URIError 并阻断初始化；现在 URLSearchParams 把坏编码替换为 U+FFFD。
+    {
+      const pageErrorsBefore = pageErrors.length;
+      await page.goto(`${base}/index.html?malformed=1#compendium/weapons?q=%E0%A4%A`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => (document.body?.innerText ?? "").length > 100, {
+        timeout: 15000,
+      });
+      const malformedBody = await page.evaluate(() => document.body.innerText);
+      assert.ok(malformedBody.length > 100, "畸形 hash 下页面仍应渲染");
+      assert.equal(
+        pageErrors.length,
+        pageErrorsBefore,
+        `畸形 hash 不应产生未捕获异常：${pageErrors.slice(pageErrorsBefore).join(" | ")}`,
+      );
+      ok("畸形 hash（非法百分号编码）不崩溃且页面可渲染");
+    }
+
+    // --- P2-1：catalog（必需数据）加载失败 → 错误态 + 重试按钮 → 恢复 ---
+    {
+      const catalogRoute = /\/data\/official-catalog/;
+      await page.route(catalogRoute, (route) => route.abort());
+      await page.goto(`${base}/index.html?fail=catalog#compendium`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean(document.querySelector(".empty-state.data-error")), {
+        timeout: 15000,
+      });
+      const errorText = await page.evaluate(
+        () => document.querySelector(".empty-state.data-error")?.innerText ?? "",
+      );
+      assert.ok(
+        errorText.includes("官方目录载入失败"),
+        `错误态应说明失败的数据集（实际：${errorText}）`,
+      );
+      const catalogRetry = page.locator("[data-retry-data=\"catalog\"]");
+      assert.ok((await catalogRetry.count()) > 0, "错误态应包含重试按钮");
+      await page.unroute(catalogRoute);
+      await catalogRetry.first().click();
+      await page.waitForFunction(() => Boolean(document.querySelector(".compendium-summary")), {
+        timeout: 15000,
+      });
+      const recoveredCards = await page.evaluate(
+        () => document.querySelectorAll(".compendium-category-card").length,
+      );
+      assert.ok(recoveredCards >= 3, `重试后图鉴总览应恢复（${recoveredCards} 个分类卡片）`);
+      ok("catalog 加载失败 → 错误态 + 重试 → 恢复");
+    }
+
+    // --- P2-1：localization（可降级数据）单独失败 → 降级横幅，页面仍可用 ---
+    {
+      const locRoute = /\/data\/official-localization/;
+      await page.route(locRoute, (route) => route.abort());
+      await page.goto(`${base}/index.html?fail=loc#compendium/characters`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean(document.querySelector(".data-degraded")), {
+        timeout: 15000,
+      });
+      const degradedText = await page.evaluate(
+        () => document.querySelector(".data-degraded")?.innerText ?? "",
+      );
+      assert.ok(
+        degradedText.includes("中文本地化未载入"),
+        `降级横幅应说明失败的数据集（实际：${degradedText}）`,
+      );
+      const degradedCards = await page.evaluate(
+        () => document.querySelectorAll(".compendium-card").length,
+      );
+      assert.ok(degradedCards > 0, `localization 失败时图鉴仍应展示卡片（${degradedCards} 张）`);
+      await page.unroute(locRoute);
+      ok("localization 单独失败 → 降级横幅，页面仍可用");
+    }
+
     // --- 错误降级：OCR API 不可用时不应崩溃 ---
     // 静态服务器没有 /api/parse-screenshot，页面加载时若尝试调用应优雅降级。
     // 通过确认页面无未捕获异常来验证。
