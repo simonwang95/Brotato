@@ -35,7 +35,7 @@
         <a class="page-nav-link" href="#simulator" data-page-link="simulator">角色场景模拟器</a>
       </nav>
 
-      <section class="panel strategy-panel page-section" data-page="guide">
+      <section class="panel strategy-panel page-section" data-page="guide" tabindex="-1">
         <div class="panel-header">
           <h2>角色攻略生成器</h2>
           <p>选择人物和模式，生成推荐武器、关键道具解锁、属性优先级和第 20 关目标面板。</p>
@@ -69,7 +69,7 @@
         <div id="strategy-output" class="strategy-output"></div>
       </section>
 
-      <section class="panel compendium-panel compendium-overview-mode page-section" data-page="compendium" hidden>
+      <section class="panel compendium-panel compendium-overview-mode page-section" data-page="compendium" hidden tabindex="-1">
         <div class="panel-header">
           <h2>全图鉴</h2>
           <p>展示角色解锁条件，以及本机安装包提取到的武器/物品中文名、属性说明、套装、价格和掉落状态。</p>
@@ -91,9 +91,11 @@
           </div>
         </div>
         <div id="compendium-output" class="compendium-output"></div>
+        <div id="compendium-live-status" class="visually-hidden" aria-live="polite"></div>
       </section>
 
-      <section class="page-section simulator-page" data-page="simulator" hidden>
+      <section class="page-section simulator-page" data-page="simulator" hidden tabindex="-1">
+        <div id="calc-live-status" class="visually-hidden" aria-live="polite"></div>
         <div class="sim-toolbar">
           <div class="sim-mode-toggle" role="group" aria-label="模拟器模式">
             <button type="button" data-sim-mode="basic" class="is-active">基础模式</button>
@@ -122,7 +124,7 @@
             <button id="clear-screenshot-parse" class="secondary" type="button">清空解析</button>
           </div>
           <p id="screenshot-privacy" class="privacy-note"></p>
-          <div id="screenshot-parse-output" class="parse-output empty-state">
+          <div id="screenshot-parse-output" class="parse-output empty-state" role="status">
             正在检查解析服务状态…
           </div>
         </section>

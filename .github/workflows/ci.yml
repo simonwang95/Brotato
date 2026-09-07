@@ -2,12 +2,13 @@
 #
 # 每次 push / PR 到 main 时自动运行统一检查，失败即阻止合并：
 #   1) 语法检查（node --check 全部 src / scripts / tests）。
-#   2) 单元测试（npm test，18 个纯 Node 测试，portable）。
+#   2) 单元测试（npm test，22 个纯 Node 测试，portable）。
 #   3) portable 校验器（catalog / recommendations / effects / unlocks / localization / official-data:diff）。
 #   4) 干净构建（npm run build）。
 #   5) 构建产物校验（npm run verify:build：JSON 结构、图片引用、模块/fetch 路径、体积预算）。
 #   6) 浏览器烟测（npm run test:browser：三路由、数据加载、角色切换、图鉴搜索、模拟器计算、错误降级）。
-#   7) git diff --check（空白/冲突标记）。
+#   7) 可访问性检查（npm run test:a11y：axe-core 四路由 + 键盘可操作性）。
+#   8) git diff --check（空白/冲突标记）。
 #
 # 注意：`verify:names` 依赖本机游戏安装包，属于本地发布前门禁，不在 CI 运行（见 scripts/verify-official-names.mjs）。
 
@@ -72,6 +73,9 @@ jobs:
 
       - name: 浏览器烟测
         run: npm run test:browser
+
+      - name: 可访问性检查（axe-core + 键盘）
+        run: npm run test:a11y
 
       - name: 上传构建产物（供排查）
         if: always()

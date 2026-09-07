@@ -23,7 +23,8 @@
     "localization:coverage": "node scripts/report-localization-coverage.mjs",
     "official-data:diff": "node scripts/compare-official-data.mjs --ref HEAD",
     "start": "node scripts/dev-server.mjs",
-    "start:static": "python3 -m http.server 5174 --bind 127.0.0.1 --directory public"
+    "start:static": "python3 -m http.server 5174 --bind 127.0.0.1 --directory public",
+    "test:a11y": "node tests/accessibility.test.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.13.0",

@@ -461,6 +461,7 @@ function restoreSimulatorDefaults() {
   state.combatContext = { ...DEFAULT_COMBAT_CONTEXT };
   state.simulatorWeaponSource = "";
   state.invalidFields = {};
+  announceTo("calc-live-status", "已恢复默认参数");
   renderSimulator();
 }
 
@@ -503,6 +504,7 @@ function importWeaponToSimulator(record) {
   weapon.name = locEntry ? `${locEntry.cnName}（${locEntry.enName}）` : record.nameKey;
   state.weapon = weapon;
   state.simulatorWeaponSource = `已带入官方武器参数：${weapon.name}`;
+  announceTo("calc-live-status", state.simulatorWeaponSource);
   // 高级武器参数（穿透/弹射/缩放）需要高级模式才可见
   if (state.simulatorMode !== "advanced") {
     state.simulatorMode = "advanced";
@@ -520,6 +522,7 @@ function setSimulatorMode(mode) {
   document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.simMode === mode);
   });
+  announceTo("calc-live-status", mode === "advanced" ? "已切换到高级模式" : "已切换到基础模式");
   const hint = $("#sim-mode-hint");
   if (hint) {
     hint.textContent =
@@ -608,7 +611,7 @@ function renderCompendiumImage(entry, label) {
   if (entry.imageAssetPath) {
     return `
       <div class="compendium-thumb">
-        <img src="${escapeHtml(entry.imageAssetPath)}" alt="${escapeHtml(label)}" loading="lazy" />
+        <img src="${escapeHtml(entry.imageAssetPath)}" alt="" aria-hidden="true" loading="lazy" />
       </div>
     `;
   }
@@ -631,7 +634,7 @@ function renderGuideEntryImage(kind, official, label, query = label) {
   if (imagePath) {
     return `
       <a class="guide-entry-thumb" href="${escapeHtml(compendiumDetailHref(kind, query))}" aria-label="在图鉴中查看 ${escapeHtml(label)}">
-        <img src="${escapeHtml(imagePath)}" alt="${escapeHtml(label)}" loading="lazy" />
+        <img src="${escapeHtml(imagePath)}" alt="" aria-hidden="true" loading="lazy" />
       </a>
     `;
   }
@@ -741,7 +744,7 @@ function renderCharacterCompendiumCard(character) {
         ${renderCompendiumImage(character, `${character.cnName} ${character.name}`)}
         <div class="compendium-card-header">
           <span>${escapeHtml(`${character.unlockStatus} · ${character.sourceLabel}`)}</span>
-          <h4>${escapeHtml(character.name)} <small>（${escapeHtml(character.cnName)}${character.archetype ? `，${escapeHtml(character.archetype)}` : ""}）</small></h4>
+          <h3>${escapeHtml(character.name)} <small>（${escapeHtml(character.cnName)}${character.archetype ? `，${escapeHtml(character.archetype)}` : ""}）</small></h3>
         </div>
       </div>
       <p>${escapeHtml(character.summary)}</p>
@@ -760,7 +763,7 @@ function renderWeaponTierTable(entry) {
   }
 
   return `
-    <div class="weapon-tier-table-wrap">
+    <div class="weapon-tier-table-wrap" role="region" aria-label="${escapeHtml(`${entry.enName}（${entry.cnName}）武器等级表`)}" tabindex="0">
       <table class="weapon-tier-table">
         <thead>
           <tr>
@@ -848,7 +851,7 @@ function renderCatalogCompendiumCard(entry, kindLabel) {
         ${renderCompendiumImage(entry, `${entry.cnName} ${entry.enName}`)}
         <div class="compendium-card-header">
           <span>${escapeHtml(kindLabel)} · ${escapeHtml(entry.sourceLabel)}</span>
-          <h4>${escapeHtml(entry.enName)} <small>（${escapeHtml(entry.cnName)}）</small></h4>
+          <h3>${escapeHtml(entry.enName)} <small>（${escapeHtml(entry.cnName)}）</small></h3>
         </div>
       </div>
       <div class="compendium-stats">
@@ -987,7 +990,7 @@ function renderCompendiumOverview(compendium) {
       return `
         <article class="compendium-category-card">
           <span>${escapeHtml(String(count))} 条</span>
-          <h4>${escapeHtml(tab.title)}图鉴</h4>
+          <h3>${escapeHtml(tab.title)}图鉴</h3>
           <p>${escapeHtml(tab.description)}</p>
           <a class="button" href="#compendium/${escapeHtml(tabId)}" data-compendium-tab="${escapeHtml(tabId)}">查看全部${escapeHtml(tab.title)}</a>
         </article>
@@ -1092,6 +1095,11 @@ function renderCompendium() {
         : `<div class="empty-state">没有匹配的图鉴条目。${activeCompendiumFilters() ? "可尝试清除筛选。" : ""}</div>`
     }
   `;
+
+  announceTo(
+    "compendium-live-status",
+    `${active.title}图鉴：${filtered.length} / ${active.rows.length} 条`,
+  );
 }
 
 function renderCompendiumFilterBar() {
@@ -1225,7 +1233,7 @@ function renderGuideCharacterPortrait(character) {
   if (compendiumEntry?.imageAssetPath) {
     return `
       <div class="guide-character-portrait">
-        <img src="${escapeHtml(compendiumEntry.imageAssetPath)}" alt="${escapeHtml(label)}" loading="lazy" />
+        <img src="${escapeHtml(compendiumEntry.imageAssetPath)}" alt="" aria-hidden="true" loading="lazy" />
       </div>
     `;
   }
@@ -2271,6 +2279,8 @@ function bindControls() {
     if (event.target.closest("[data-compendium-loadmore]")) {
       state.compendiumVisibleCount += 24;
       renderCompendium();
+      const newBtn = document.querySelector("[data-compendium-loadmore]");
+      if (newBtn) newBtn.focus();
       return;
     }
 
@@ -2445,6 +2455,8 @@ function bindControls() {
     const retryDataBtn = event.target.closest("[data-retry-data]");
     if (retryDataBtn) {
       retryDataLoad(retryDataBtn.dataset.retryData);
+      const section = document.querySelector(`[data-page="${state.activePage}"]`);
+      if (section) section.focus();
       return;
     }
     if (event.target.closest("[data-retry-render]")) {
@@ -2619,6 +2631,18 @@ const dataLoaders = {
 function retryDataLoad(dataset) {
   const loader = dataLoaders[dataset];
   if (loader) loader();
+}
+
+// P2-2：屏幕阅读器播报 —— 仅在文本真正变化时更新 live region。
+// render() 在每次输入时都会执行，若直接写 live region 会重复播报相同内容；
+// 这里按区域记录上次文本，相同则跳过。
+const liveRegionLastText = new Map();
+function announceTo(regionId, text) {
+  const region = document.getElementById(regionId);
+  if (!region || !text) return;
+  if (liveRegionLastText.get(regionId) === text) return;
+  liveRegionLastText.set(regionId, text);
+  region.textContent = text;
 }
 
 const DATASET_LABELS = {
