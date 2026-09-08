@@ -638,6 +638,13 @@
 - 可访问性：`#sim-sticky-summary` 移除 `aria-live`（连续更新展示区；离散播报由隐藏的 `calc-live-status` 负责），a11y 测试新增非 live region 断言。
 - 浏览器烟测新增：延迟输入触发草稿保存、搜索词写入 URL、URL 优先于草稿（共 31 项，全部通过）。
 
+二次评审修复说明（2026-09-08，分支 feat/p2，提交 78141b5）：
+
+- 分享链接补全武器缩放参数：`buildShareHash` 新增 `sc` 数值组（SCALING_FIELD_SCHEMAS），`parseShareHash` 接收端恢复（此前遗漏 scaling，接收端用默认缩放导致计算结果改变）。
+- 单独切换模拟器角色现触发 `scheduleDraftSave`（此前 handler 只改状态不保存，切换后刷新丢失角色）。
+- 取整下拉框在统一渲染流程中同步：新增 `renderRoundingModeControl`，由 `render()` / `renderSimulator()` 调用（此前恢复草稿后内部按 floor 计算但下拉框显示 none）。
+- 浏览器烟测新增：切换角色触发草稿保存、取整下拉框刷新后与草稿一致、分享链接保留武器缩放参数（共 34 项，全部通过）；`tests/statePersistence.test.mjs` 分享往返新增 scaling 断言。
+
 ### [x] P2-4 强化数据抽取的原子性和失败语义
 
 问题：
@@ -679,6 +686,12 @@
 - 失败时暂存目录必被清理：`finally` 之外增加 `process.on("exit")` 兜底（`process.exit` 不执行 finally）。
 - `extract:all` 现同步运行 `sync-official-unlock-module.mjs` 与 `compare-official-data.mjs --ref HEAD`（此前仅 `extract:unlocks` 运行同步脚本）。
 - fixture 测试新增：缺 DLC → 失败且数据不变、无暂存残留；缺 DLC + `--partial` → 成功并更新数据（共 7 项，全部通过）。
+
+二次评审修复说明（2026-09-08，分支 feat/p2，提交 78141b5）：
+
+- `extract:catalog` 正式入口现整套原子提交：新增 `scripts/extract-catalog-set.mjs` 编排（catalog → assets → effect-decoding），三个产物先写入同一暂存目录，自洽校验通过后把整个 `data/` 目录整套原子换入（本地化/解锁/白名单等非本套产物原样带入）；任何一步失败（如目录成功但图片失败）都不改动现有稳定数据，也不留暂存目录。
+- 单独 CLI（`extract-official-catalog` / `extract-official-assets` / `report-effect-decoding`）补 `process.on("exit")` 兜底，保证任何退出路径都清理暂存目录（`process.exit` 不执行 finally）。
+- fixture 测试新增：缺图标未白名单 → 失败且数据不变、无残留；完整抽取 → 成功、本套产物更新、非本套产物保留；缺图标已白名单 → 成功（共 10 项，全部通过）。
 
 ### [ ] P2-5 拆分单体模块并统一版本治理
 
