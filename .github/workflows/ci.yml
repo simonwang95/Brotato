@@ -85,6 +85,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-public
+          # upload-artifact@v4 不允许同一次运行中多个任务上传同名产物：
+          # Node 22 / 24 两个矩阵任务必须用不同名称。
+          name: build-public-node-${{ matrix.node-version }}
           path: public/
           retention-days: 7

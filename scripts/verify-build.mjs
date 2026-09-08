@@ -6,13 +6,13 @@
 //   1) 构建产物存在且非空（index.html / 哈希 CSS / 浏览器 JS / 哈希数据 / manifest）。
 //   2) 全部 JSON 数据文件可解析，且具备预期的顶层结构。
 //   3) 数据中的全部图片引用都能在构建产物中解析到真实文件。
-//   4) 构建后 app.js 里的 fetch 数据路径与相对模块引用都能解析到真实文件。
+//   4) 构建后全部 JS 模块的相对 import / export … from / 动态 import 与 fetch 数据路径都能解析到真实文件。
 //   5) 产物体积不超过预算（防止静默膨胀）。
 //
 // 任一校验失败即以非零退出码结束，作为 CI 与发布前的门禁。
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
@@ -178,36 +178,50 @@ for (const file of readdirSync(dataDir)) {
 if (imageMissing === 0) pass(`全部 ${imageRefs} 条资产图片引用均可解析`);
 else fail(`${imageRefs} 条资产图片引用中有 ${imageMissing} 条无法解析`);
 
-// --- 4) 构建后 app.js 的 fetch 数据路径与相对模块引用可解析 ---
+// --- 4) 构建后全部 JS 模块的相对 import / export … from / 动态 import 与 fetch 路径可解析 ---
 section("4) 模块 / fetch 路径解析");
+// P2-5 拆分后子模块（strategyData/、strategyGenerator/、compendium/、ui/）之间的依赖
+// 同样会阻断应用加载：递归解析版本目录下全部 JS 文件的相对模块引用，而不是只查 app.js 的直接导入。
+function extractRelativeSpecs(source) {
+  const specs = new Set();
+  for (const m of source.matchAll(/from\s+["'](\.[^"']+)["']/g)) specs.add(m[1]); // import … from / export … from
+  for (const m of source.matchAll(/import\s+["'](\.[^"']+)["']/g)) specs.add(m[1]); // 副作用 import
+  for (const m of source.matchAll(/import\s*\(\s*["'](\.[^"']+)["']\s*\)/g)) specs.add(m[1]); // 动态 import
+  return specs;
+}
 const appJsAbs = versionDirs.length ? join(srcDir, versionDirs[0], "app.js") : null;
 if (!appJsAbs || !existsSync(appJsAbs)) {
   fail("缺少构建后的 app.js（无法校验 fetch / import 路径）");
 } else {
+  const jsDirAbs = join(srcDir, versionDirs[0]);
+  const jsFiles = collectJsFiles(jsDirAbs);
   const appJs = readFileSync(appJsAbs, "utf8");
   const fetchPaths = [...appJs.matchAll(/fetch\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  const importSpecs = [...appJs.matchAll(/from\s+["'](\.[^"']+)["']/g)].map((m) => m[1]);
   let pathMissing = 0;
   for (const path of new Set(fetchPaths)) {
     if (path.startsWith("/api/")) continue; // 可选 API，线上默认关闭，不作为硬门禁。
     // 绝对路径（/data/...）相对站点根；相对路径（./...）相对 app.js 所在目录。
     const resolved = path.startsWith("/")
       ? join(publicDir, path)
-      : join(srcDir, versionDirs[0], path.replace(/^\.\//, ""));
+      : join(jsDirAbs, path.replace(/^\.\//, ""));
     if (!existsSync(resolved)) {
       pathMissing += 1;
       fail(`fetch 路径无法解析：${path}`);
     }
   }
-  for (const spec of new Set(importSpecs)) {
-    const resolved = join(srcDir, versionDirs[0], spec.replace(/^\.\//, ""));
-    if (!existsSync(resolved)) {
-      pathMissing += 1;
-      fail(`模块引用无法解析：${spec}`);
+  const moduleRefs = new Set();
+  for (const rel of jsFiles) {
+    const fileAbs = join(jsDirAbs, rel);
+    for (const spec of extractRelativeSpecs(readFileSync(fileAbs, "utf8"))) {
+      moduleRefs.add(spec);
+      if (!existsSync(join(dirname(fileAbs), spec))) {
+        pathMissing += 1;
+        fail(`模块引用无法解析：${rel} -> ${spec}`);
+      }
     }
   }
   if (pathMissing === 0) {
-    pass(`全部 ${new Set(fetchPaths).size} 个 fetch 路径与 ${new Set(importSpecs).size} 个模块引用均可解析`);
+    pass(`全部 ${new Set(fetchPaths).size} 个 fetch 路径与 ${moduleRefs.size} 个模块引用（${jsFiles.length} 个 JS 文件）均可解析`);
   }
 }
 
