@@ -428,6 +428,7 @@ tr:last-child td {
   border-radius: 8px;
   background: #fff;
   overflow: hidden;
+  text-decoration: none;
 }
 
 .guide-character-portrait img {
@@ -446,6 +447,16 @@ tr:last-child td {
 .guide-hero h3 {
   margin-bottom: 8px;
   font-size: 28px;
+}
+
+.guide-hero h3 a {
+  color: var(--text);
+  text-decoration-color: rgba(135, 54, 30, 0.35);
+  text-underline-offset: 3px;
+}
+
+.guide-hero h3 a:hover {
+  color: var(--accent-strong);
 }
 
 .guide-hero h3 span {

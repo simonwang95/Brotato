@@ -637,7 +637,7 @@ function firstOfficialImagePath(official) {
 }
 
 function compendiumDetailHref(kind, query) {
-  const tab = kind === "weapon" ? "weapons" : "items";
+  const tab = kind === "weapon" ? "weapons" : kind === "character" ? "characters" : "items";
   return `#compendium/${tab}?q=${encodeURIComponent(query)}`;
 }
 
@@ -1264,17 +1264,18 @@ function selectedCharacterCompendiumEntry(characterId) {
 function renderGuideCharacterPortrait(character) {
   const compendiumEntry = selectedCharacterCompendiumEntry(character.id);
   const label = `${character.name} ${compendiumEntry?.cnName ?? character.cnHint}`;
+  const href = compendiumDetailHref("character", character.name);
 
   if (compendiumEntry?.imageAssetPath) {
     return `
-      <div class="guide-character-portrait">
+      <a class="guide-character-portrait" href="${escapeHtml(href)}" aria-label="在图鉴中查看 ${escapeHtml(label)}">
         <img src="${escapeHtml(compendiumEntry.imageAssetPath)}" alt="" aria-hidden="true" loading="lazy" />
-      </div>
+      </a>
     `;
   }
 
   const fallback = (compendiumEntry?.cnName || character.cnHint || character.name || "?").slice(0, 1);
-  return `<div class="guide-character-portrait" aria-hidden="true"><span>${escapeHtml(fallback)}</span></div>`;
+  return `<a class="guide-character-portrait" href="${escapeHtml(href)}" aria-label="在图鉴中查看 ${escapeHtml(label)}"><span aria-hidden="true">${escapeHtml(fallback)}</span></a>`;
 }
 
 function renderWeaponCard(candidate) {
@@ -1393,7 +1394,7 @@ function renderStrategyGuide() {
       ${renderGuideCharacterPortrait(guide.character)}
       <div>
         <p class="eyebrow">${escapeHtml(guide.mode.label)}</p>
-        <h3>${escapeHtml(guide.character.name)} <span>${escapeHtml(guide.character.cnHint)}</span></h3>
+        <h3><a href="${escapeHtml(compendiumDetailHref("character", guide.character.name))}">${escapeHtml(guide.character.name)}</a> <span>${escapeHtml(guide.character.cnHint)}</span></h3>
         <p>${escapeHtml(guide.character.summary)}</p>
       </div>
       <div class="unlock-box">

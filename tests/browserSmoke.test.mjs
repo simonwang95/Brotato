@@ -446,6 +446,36 @@ async function main() {
     assert.notEqual(contentAfter, contentBefore, "切换角色后指南内容应变化");
     ok(`角色切换（下拉含 ${options} 个角色，内容已变化）`);
 
+    // --- 攻略页角色链接 → 图鉴角色详情页 ---
+    // guide-hero 的角色名与头像应为链接，点击后跳转图鉴角色详情页并预填搜索词
+    const heroNameLink = page.locator(".guide-hero h3 a");
+    assert.ok((await heroNameLink.count()) > 0, "攻略页 guide-hero 的角色名应为链接");
+    const heroHref = await heroNameLink.getAttribute("href");
+    assert.ok(
+      heroHref && heroHref.startsWith("#compendium/characters?q="),
+      `角色链接应指向图鉴角色详情页（实际：${heroHref}）`,
+    );
+    // 头像也应是链接，且与名字指向同一目标
+    const portraitLink = page.locator(".guide-character-portrait");
+    assert.ok((await portraitLink.count()) > 0, "攻略页角色头像应为链接");
+    const portraitHref = await portraitLink.getAttribute("href");
+    assert.equal(portraitHref, heroHref, "头像链接应与名字链接指向同一目标");
+    await heroNameLink.click();
+    await page.waitForFunction(() => location.hash.startsWith("#compendium/characters"), {
+      timeout: 15000,
+    });
+    // 搜索词应被预填，且展示对应角色卡片
+    await page.waitForFunction(
+      () => (document.getElementById("compendium-search")?.value ?? "").length > 0,
+      { timeout: 15000 },
+    );
+    const heroSearch = await page.locator("#compendium-search").inputValue();
+    const heroCardText = await page.evaluate(() =>
+      [...document.querySelectorAll(".compendium-card")].map((c) => c.innerText).join("\n"),
+    );
+    assert.ok(heroCardText.length > 0, "点击角色链接后应展示角色卡片");
+    ok(`攻略页角色链接跳转图鉴角色详情页（搜索词 ${heroSearch}）`);
+
     // --- 路由 3：模拟器 + 计算 ---
     await page.goto(`${base}/index.html#simulator`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => (document.body?.innerText ?? "").length > 200, {
