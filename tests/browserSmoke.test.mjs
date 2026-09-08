@@ -624,6 +624,57 @@ async function main() {
       const storedLate = await page.evaluate(() => localStorage.getItem("brotato-lab-draft-v1"));
       assert.ok(storedLate && storedLate.includes('"maxHp":170'), `延迟输入也应存入草稿（实际：${storedLate ? storedLate.slice(0, 160) : "null"}）`);
       ok("延迟输入触发草稿保存");
+
+      // 单独切换模拟器角色也应触发草稿保存（回归：此前 handler 只改状态不保存）
+      await page.locator("#simulator-character").selectOption("lucky");
+      await page.waitForTimeout(900);
+      const storedChar = await page.evaluate(() => localStorage.getItem("brotato-lab-draft-v1"));
+      assert.ok(
+        storedChar && storedChar.includes('"character":"lucky"'),
+        `切换角色应存入草稿（实际：${storedChar ? storedChar.slice(0, 160) : "null"}）`,
+      );
+      ok("切换模拟器角色触发草稿保存");
+
+      // 恢复草稿后取整下拉框应与计算状态一致（回归：此前 render() 未同步该控件）
+      await page.locator("#rounding-mode").selectOption("floor");
+      await page.waitForTimeout(900);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#rounding-mode", { timeout: 15000 });
+      const roundingValue = await page.locator("#rounding-mode").inputValue();
+      assert.equal(roundingValue, "floor", "刷新后取整下拉框应从草稿恢复为 floor");
+      ok("取整下拉框刷新后与草稿一致");
+
+      // 分享链接应保留武器缩放参数（回归：此前 buildShareHash 遗漏 scaling 组）
+      await page.click('[data-sim-mode="advanced"]');
+      await page.waitForSelector("#weapon-fields details.sim-advanced-group", { state: "attached", timeout: 15000 });
+      // 缩放字段位于折叠的 <details> 内：先展开再等待可见
+      await page.evaluate(() => {
+        const d = document.querySelector("#weapon-fields details.sim-advanced-group");
+        if (d) d.open = true;
+      });
+      await page.waitForSelector('input[aria-label="远程缩放 %"]', { timeout: 15000 });
+      await page.locator('input[aria-label="远程缩放 %"]').fill("120");
+      await page.waitForTimeout(900);
+      await page.evaluate(() => {
+        window.__capturedShare2 = null;
+        navigator.clipboard.writeText = (text) => { window.__capturedShare2 = text; return Promise.resolve(); };
+      });
+      await page.click("#sim-share");
+      await page.waitForFunction(() => window.__capturedShare2 !== null, { timeout: 5000 });
+      const shareUrl2 = await page.evaluate(() => window.__capturedShare2);
+      assert.ok(shareUrl2.includes("sc="), `分享链接应含缩放参数（实际：${shareUrl2}）`);
+      const hashIdx2 = shareUrl2.indexOf("#");
+      const sharePath2 = (hashIdx2 >= 0 ? shareUrl2.slice(0, hashIdx2) : shareUrl2).split("?")[0];
+      const shareFragment2 = hashIdx2 >= 0 ? shareUrl2.slice(hashIdx2) : "";
+      await page.goto(`${sharePath2}?cb=sharescale${shareFragment2}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#weapon-fields", { timeout: 15000 });
+      await page.evaluate(() => {
+        const d = document.querySelector("#weapon-fields details.sim-advanced-group");
+        if (d) d.open = true;
+      });
+      const sharedScaling = await page.locator('input[aria-label="远程缩放 %"]').inputValue();
+      assert.equal(sharedScaling, "120", "打开分享链接应恢复远程缩放=120");
+      ok("分享链接保留武器缩放参数");
     }
 
     // --- 错误降级：OCR API 不可用时不应崩溃 ---

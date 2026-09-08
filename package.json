@@ -10,7 +10,7 @@
     "test:browser": "node tests/browserSmoke.test.mjs",
     "health:check": "node scripts/health-check.mjs",
     "extract:all": "node scripts/extract-all.mjs --write && node scripts/sync-official-unlock-module.mjs && node scripts/compare-official-data.mjs --ref HEAD",
-    "extract:catalog": "node scripts/extract-official-catalog.mjs --write && node scripts/extract-official-assets.mjs --write && node scripts/report-effect-decoding.mjs --write && node scripts/compare-official-data.mjs --ref HEAD",
+    "extract:catalog": "node scripts/extract-catalog-set.mjs --write && node scripts/compare-official-data.mjs --ref HEAD",
     "extract:assets": "node scripts/extract-official-assets.mjs --write && node scripts/compare-official-data.mjs --ref HEAD",
     "extract:localization": "node scripts/extract-official-localization.mjs --write && node scripts/compare-official-data.mjs --ref HEAD",
     "extract:unlocks": "node scripts/extract-official-unlocks.mjs --write && node scripts/sync-official-unlock-module.mjs && node scripts/compare-official-data.mjs --ref HEAD",

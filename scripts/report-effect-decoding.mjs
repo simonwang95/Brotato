@@ -248,7 +248,16 @@ function runCli() {
   }
 
   const staging = makeStagingDir(dirname(outputPath), "effect-decoding");
+  // process.exit() 不会执行 finally 块；注册 exit 兜底，保证任何退出路径都清理暂存目录。
+  process.on("exit", () => {
+    try {
+      removeStaging(staging);
+    } catch {
+      // 忽略清理失败
+    }
+  });
   try {
+
     const stagedPath = join(staging, basename(outputPath));
     atomicWriteFile(stagedPath, `${JSON.stringify(result.effects, null, 2)}\n`);
     atomicWriteFile(outputPath, readFileSync(stagedPath));

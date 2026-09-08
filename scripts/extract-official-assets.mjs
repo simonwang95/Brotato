@@ -166,7 +166,16 @@ function runCli() {
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
   const dataDir = dirname(catalogPath);
   const staging = makeStagingDir(dataDir, "assets");
+  // process.exit() 不会执行 finally 块；注册 exit 兜底，保证任何退出路径都清理暂存目录。
+  process.on("exit", () => {
+    try {
+      removeStaging(staging);
+    } catch {
+      // 忽略清理失败
+    }
+  });
   try {
+
     const result = extractAssets({ installDir, catalog, partial, assetsRoot: staging });
     if (result.error) {
       console.error(`抽取失败：${result.error}`);

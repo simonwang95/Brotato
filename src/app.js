@@ -493,6 +493,7 @@ function renderSimulator() {
   renderWeaponFields();
   renderScenarioFields();
   renderItemFields();
+  renderRoundingModeControl();
   renderWeaponSource();
   renderResults();
 }
@@ -1241,6 +1242,13 @@ function renderSimulatorCharacterControl() {
     }),
   );
   characterSelect.value = state.simulatorCharacter;
+}
+
+// 同步「伤害取整」下拉框（静态控件，恢复草稿/撤销/恢复默认后需要与状态一致）
+function renderRoundingModeControl() {
+  const roundingSelect = $("#rounding-mode");
+  if (!roundingSelect) return;
+  roundingSelect.value = state.roundingMode;
 }
 
 function selectedCharacterCompendiumEntry(characterId) {
@@ -2292,6 +2300,7 @@ function bindControls() {
 
   $("#simulator-character").addEventListener("change", (event) => {
     state.simulatorCharacter = event.target.value;
+    scheduleDraftSave();
   });
 
   $(".compendium-panel").addEventListener("click", (event) => {
@@ -2570,6 +2579,7 @@ function render() {
   renderPageShell();
   renderStrategyControls();
   renderSimulatorCharacterControl();
+  renderRoundingModeControl();
   renderActivePageContent();
   renderStatFields();
   renderWeaponFields();

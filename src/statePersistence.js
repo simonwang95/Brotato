@@ -304,6 +304,7 @@ export function buildShareHash(state) {
   params.set("m", state.simulatorMode);
   params.set("n", encodeNumericGroup(state.stats, STAT_FIELD_SCHEMAS));
   params.set("w", encodeNumericGroup(state.weapon, WEAPON_FIELD_SCHEMAS));
+  params.set("sc", encodeNumericGroup(state.weapon.scaling, SCALING_FIELD_SCHEMAS));
   params.set("d", encodeNumericGroup(state.itemDelta, ITEM_DELTA_FIELD_SCHEMAS));
   params.set("x", encodeNumericGroup(state.combatContext, COMBAT_CONTEXT_FIELD_SCHEMAS));
   params.set("r", state.roundingMode);
@@ -367,6 +368,7 @@ export function parseShareHash(hash) {
   if (simulatorMode) draft.simulator.mode = simulatorMode;
   getGroup("n", STAT_FIELD_SCHEMAS, DEFAULT_STATS, draft.stats);
   getGroup("w", WEAPON_FIELD_SCHEMAS, DEFAULT_WEAPON, draft.weapon);
+  getGroup("sc", SCALING_FIELD_SCHEMAS, DEFAULT_WEAPON.scaling, draft.weapon.scaling);
   getGroup("d", ITEM_DELTA_FIELD_SCHEMAS, DEFAULT_ITEM_DELTA, draft.itemDelta);
   getGroup("x", COMBAT_CONTEXT_FIELD_SCHEMAS, DEFAULT_COMBAT_CONTEXT, draft.combatContext);
   const roundingMode = getEnum("r", ROUNDING_MODES);

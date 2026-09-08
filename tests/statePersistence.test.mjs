@@ -199,6 +199,8 @@ assert.equal(DRAFT_STORAGE_KEY, "brotato-lab-draft-v1");
   assert.equal(parsed.draft.stats.luck, 180);
   assert.equal(parsed.draft.weapon.quantity, 6);
   assert.equal(parsed.draft.weapon.cooldown, 0.85);
+  assert.equal(parsed.draft.weapon.scaling.rangedDamage, 80, "分享链接应保留武器缩放参数");
+  assert.equal(parsed.draft.weapon.scaling.meleeDamage, DEFAULT_WEAPON.scaling.meleeDamage);
   assert.equal(parsed.draft.itemDelta.luck, 50);
   assert.equal(parsed.draft.combatContext.averageEnemyHp, 120);
   assert.equal(parsed.draft.combatContext.curseRewardPerPoint, 0.5);

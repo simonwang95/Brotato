@@ -560,4 +560,103 @@ function cleanup(...dirs) {
   cleanup(repo, install);
 }
 
+// ===== 测试 8：缺图标且未白名单 → extract-catalog-set 失败，数据未改动，无暂存残留 =====
+// 复现评审场景：目录抽取成功、图片抽取失败时，整套必须回滚，不能留下部分更新。
+{
+  const repo = setupFakeRepo();
+  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }), dlcPck: buildDlcPck() });
+  const dataDir = join(repo, "data");
+  const before = sha256OfDir(dataDir);
+  const result = runScript("extract-catalog-set.mjs", ["--write"], { installDir: install, cwd: repo });
+  const after = sha256OfDir(dataDir);
+  assert.notEqual(
+    result.status,
+    0,
+    `缺图标且未白名单时 extract-catalog-set 应失败。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+  );
+  assert.equal(after, before, "抽取失败（缺图标）时 data 应保持不变");
+  for (const dir of [dataDir, repo]) {
+    for (const f of readdirSync(dir)) {
+      assert.ok(
+        !f.includes(".staging") && !f.includes(".backup"),
+        `抽取失败后不应残留暂存/备份目录：${f}`,
+      );
+    }
+  }
+  cleanup(repo, install);
+}
+
+// ===== 测试 9：完整抽取 → extract-catalog-set 成功，本套产物更新，其他文件保留，无暂存残留 =====
+{
+  const repo = setupFakeRepo();
+  const install = setupFakeInstall({ basePck: buildBasePck(), dlcPck: buildDlcPck() });
+  const dataDir = join(repo, "data");
+  const before = sha256OfDir(dataDir);
+  const localizationBefore = readFileSync(join(dataDir, "official-localization.json"), "utf8");
+  const result = runScript("extract-catalog-set.mjs", ["--write"], { installDir: install, cwd: repo });
+  const after = sha256OfDir(dataDir);
+  assert.equal(
+    result.status,
+    0,
+    `完整抽取应成功。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+  );
+  assert.notEqual(after, before, "成功抽取后 data 应被更新");
+
+  // 本套产物：目录 + 图片 + 复杂效果清单
+  const catalog = JSON.parse(readFileSync(join(dataDir, "official-catalog.json"), "utf8"));
+  assert.equal(catalog.records.length, 3, "catalog 应有 3 条记录");
+  for (const record of catalog.records) {
+    assert.ok(record.imageAssetPath, `${record.id} 应有图片路径`);
+  }
+  const effects = JSON.parse(readFileSync(join(dataDir, "official-effect-decoding.json"), "utf8"));
+  const recordIds = new Set(catalog.records.map((r) => r.id));
+  for (const record of effects.records) {
+    assert.ok(recordIds.has(record.recordId), `效果清单引用的 ${record.recordId} 应在 catalog 中`);
+  }
+
+  // 非本套产物原样保留
+  assert.equal(
+    readFileSync(join(dataDir, "official-localization.json"), "utf8"),
+    localizationBefore,
+    "localization 不属于本套产物，应原样保留",
+  );
+
+  // 无暂存/备份残留
+  for (const dir of [dataDir, repo]) {
+    for (const f of readdirSync(dir)) {
+      assert.ok(
+        !f.includes(".staging") && !f.includes(".backup"),
+        `不应有暂存/备份残留：${f}`,
+      );
+    }
+  }
+  cleanup(repo, install);
+}
+
+// ===== 测试 10：缺失图标已白名单 → extract-catalog-set 成功，数据更新 =====
+{
+  const repo = setupFakeRepo({
+    allowlist: [
+      { recordId: "weapon_test" },
+      { recordId: "item_test" },
+      { recordId: "character_test" },
+    ],
+  });
+  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }), dlcPck: buildDlcPck() });
+  const dataDir = join(repo, "data");
+  const before = sha256OfDir(dataDir);
+  const result = runScript("extract-catalog-set.mjs", ["--write"], { installDir: install, cwd: repo });
+  const after = sha256OfDir(dataDir);
+  assert.equal(
+    result.status,
+    0,
+    `缺失图标已白名单时 extract-catalog-set 应成功。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+  );
+  assert.notEqual(after, before, "成功抽取（白名单）后 data 应被更新");
+  for (const f of readdirSync(repo)) {
+    assert.ok(!f.includes(".staging"), `成功抽取后不应残留暂存目录：${f}`);
+  }
+  cleanup(repo, install);
+}
+
 console.log("extraction atomicity tests passed");
