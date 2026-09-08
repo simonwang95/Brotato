@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getAvailableCharacters } from "./strategyGenerator.js";
+import { getAvailableCharacters } from "./strategyGenerator/index.js";
 import { readImageDimensions } from "./imageValidation.js";
 import { parseJsonFromText } from "./textParse.js";
 

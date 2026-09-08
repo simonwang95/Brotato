@@ -5,7 +5,7 @@ import {
   getAvailableCharacters,
   itemMatchesGroup,
   reportWeightChange,
-} from "../src/strategyGenerator.js";
+} from "../src/strategyGenerator/index.js";
 
 const officialCatalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 

@@ -10,7 +10,7 @@ import {
   getAvailablePreferences,
   getAvailableUnlockOptions,
   validateStrategyData,
-} from "../src/strategyGenerator.js";
+} from "../src/strategyGenerator/index.js";
 
 const officialCatalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 const officialLocalization = JSON.parse(readFileSync("data/official-localization.json", "utf8"));

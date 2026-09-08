@@ -27,7 +27,7 @@ import {
   generateStrategyGuide,
   getAvailableCharacters,
   groupTagSet,
-} from "../src/strategyGenerator.js";
+} from "../src/strategyGenerator/index.js";
 
 const officialCatalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 const fixturePath = "tests/fixtures/recommendationBaseline.json";

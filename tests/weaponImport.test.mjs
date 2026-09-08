@@ -4,7 +4,7 @@ import { framesToSeconds, FRAMES_PER_SECOND } from "../src/calculator.js";
 import { weaponRecordToSimulator } from "../src/weaponImport.js";
 import { calculateWeaponDamage, normalizeWeapon } from "../src/calculator.js";
 import { DEFAULT_STATS } from "../src/calculator.js";
-import { calculatorWeaponFromRecord } from "../src/strategyGenerator.js";
+import { calculatorWeaponFromRecord } from "../src/strategyGenerator/index.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../data/official-catalog.json", import.meta.url), "utf8"));
 const weapons = catalog.records.filter((r) => r.kind === "weapon");

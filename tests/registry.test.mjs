@@ -58,8 +58,14 @@ assert.equal(normalizeTag("SUPPORT"), "support");
 // ---------------------------------------------------------------------------
 // 单一来源回归：重复实现不得复活（P2-5 验收：关键 Schema 只有一个来源）
 // ---------------------------------------------------------------------------
+const STRATEGY_GENERATOR_MODULES = [
+  "src/strategyGenerator/access.js", "src/strategyGenerator/resolution.js", "src/strategyGenerator/tags.js",
+  "src/strategyGenerator/effects.js", "src/strategyGenerator/scoring.js", "src/strategyGenerator/evidence.js",
+  "src/strategyGenerator/format.js", "src/strategyGenerator/index.js",
+];
+const REGISTRY_PATTERNS = ["const WEAPON_SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath", "function normalizeTag"];
 const SINGLE_SOURCE_RULES = [
-  ["src/strategyGenerator.js", ["const WEAPON_SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath", "function normalizeTag"]],
+  ...STRATEGY_GENERATOR_MODULES.map((file) => [file, REGISTRY_PATTERNS]),
   ["src/compendium.js", ["const SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath"]],
   ["src/app.js", ["function parseJsonFromText"]],
   ["src/ocrService.js", ["export function parseJsonFromText"]],

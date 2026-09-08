@@ -18,11 +18,14 @@ const scriptPath = join(rootDir, "scripts", "health-check.mjs");
 
 // 与 scripts/health-check.mjs 的 JS_MODULES 列表一致（P2-5 模块拆分后为相对路径，含子目录）。
 const JS_MODULES = [
-  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "strategyGenerator.js",
-  "compendium.js", "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
+  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium.js",
+  "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
   "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
   "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
   "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
+  "strategyGenerator/access.js", "strategyGenerator/resolution.js", "strategyGenerator/tags.js",
+  "strategyGenerator/effects.js", "strategyGenerator/scoring.js", "strategyGenerator/evidence.js",
+  "strategyGenerator/format.js", "strategyGenerator/index.js",
 ];
 
 // F1：固定假哈希保证最小产物确定、可复现。

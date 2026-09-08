@@ -45,12 +45,21 @@ const BROWSER_SRC_FILES = [
   "strategyData/seedPlans.js",
   "strategyData/characterGuides.js",
   "strategyData/index.js",
-  "strategyGenerator.js",
+  "strategyGenerator/access.js",
+  "strategyGenerator/resolution.js",
+  "strategyGenerator/tags.js",
+  "strategyGenerator/effects.js",
+  "strategyGenerator/scoring.js",
+  "strategyGenerator/evidence.js",
+  "strategyGenerator/format.js",
+  "strategyGenerator/index.js",
   "weaponImport.js",
 ];
 // 体积预算（字节）：超过则告警，total 硬上限则失败
+// P2-5：js 告警阈值 500KB -> 520KB——模块化拆分引入桶文件与 import 头开销（每次拆分约 +4KB），
+// total 硬上限仍约束总体积。
 const BUDGET = {
-  js: 500 * 1024,
+  js: 520 * 1024,
   css: 200 * 1024,
   json: 2500 * 1024,
   image: 6 * 1024 * 1024,

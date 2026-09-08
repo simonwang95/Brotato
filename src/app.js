@@ -23,7 +23,7 @@ import {
   getAvailableModes,
   getAvailablePreferences,
   getAvailableUnlockOptions,
-} from "./strategyGenerator.js";
+} from "./strategyGenerator/index.js";
 import { weaponRecordToSimulator } from "./weaponImport.js";
 import {
   saveDraft,

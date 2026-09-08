@@ -19,7 +19,7 @@ import {
   getAvailableDlcOptions,
   getAvailableUnlockOptions,
   getAvailablePreferences,
-} from "./strategyGenerator.js";
+} from "./strategyGenerator/index.js";
 
 // P2-3：草稿 / 分享链接的持久化层。
 // 所有写入 localStorage 或分享 URL 的数值都先经过 fieldSchema 的
