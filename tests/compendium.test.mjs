@@ -167,7 +167,7 @@ assert.ok(
   assert.equal(lute?.valueLabel, "15-122");
   assert.equal(lute?.imageAssetPath, "data/assets/weapons/weapon_lute_1.webp");
   assert.ok(lute?.setLabels.includes("乐器"), "Lute should expose the musical set");
-  assert.ok(lute?.setLabels.includes("支援"), "Lute should expose the support set");
+  assert.ok(lute?.setLabels.includes("辅助"), "Lute should expose the support set");
   assert.ok(
     lute?.detailedAttributes.some((line) => line.includes("缩放：T1 50% 近战伤害，10% 幸运")),
     "Lute should expose tiered scaling stats",

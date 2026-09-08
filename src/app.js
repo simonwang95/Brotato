@@ -51,6 +51,7 @@ import {
   validateOfficialLocalization,
   validateOfficialUnlocks,
 } from "./dataValidation.js";
+import { parseJsonFromText } from "./textParse.js";
 
 
 // 标签统一来自 fieldSchema 注册表，保证 UI 文案与约束同源（P1-3）。
@@ -1684,20 +1685,6 @@ function fileToDataUrl(file) {
   });
 }
 
-function parseJsonFromText(text) {
-  if (!text) return null;
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  const candidate = fenced ?? (start >= 0 && end > start ? text.slice(start, end + 1) : "");
-  if (!candidate.trim()) return null;
-
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    return null;
-  }
-}
 
 function parseOcrStatsFromText(text) {
   if (!text) return null;

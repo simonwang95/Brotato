@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { CHARACTER_GUIDES } from "../src/strategyData.js";
+import { displayNameFromNameKey } from "../src/officialCatalog.js";
 
 const unlocksPath = process.env.BROTATO_UNLOCKS_PATH || "data/official-unlocks.json";
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
@@ -29,16 +30,6 @@ function officialCharacterRecord(record) {
     (entry) =>
       entry.kind === "character" && entry.id === characterCatalogIdFromUnlockId(record.characterId),
   );
-}
-
-function displayNameFromNameKey(nameKey) {
-  return String(nameKey ?? "")
-    .replace(/^CHARACTER_/, "")
-    .toLowerCase()
-    .split("_")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function buildPendingRecord(record) {

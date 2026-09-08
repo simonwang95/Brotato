@@ -359,12 +359,12 @@ const officialUnlocks = JSON.parse(readFileSync("data/official-unlocks.json", "u
   );
   assert.equal(guide.recommendedWeapons[0].weapon.cnName, "剑");
   assert.ok(
-    guide.recommendedWeapons[0].weapon.setNote.includes("剑类"),
+    guide.recommendedWeapons[0].weapon.setNote.includes("刀刃"),
     "Sword recommendation should expose its weapon set effect",
   );
   assert.ok(
     guide.recommendedWeapons[0].recommendationReasons.some((reason) =>
-      reason.includes("套装修正：剑类 / 中世纪"),
+      reason.includes("套装修正：刀刃 / 中世纪"),
     ),
     "Sword recommendation should explain blade and medieval set fit",
   );
@@ -904,7 +904,7 @@ const officialUnlocks = JSON.parse(readFileSync("data/official-unlocks.json", "u
   );
   assert.ok(
     captainSword?.recommendationReasons.some((reason) =>
-      reason.includes("套装修正：海军 / 剑类"),
+      reason.includes("套装修正：海军 / 刀刃"),
     ),
     "Captain's Sword should explain naval/blade set fit",
   );

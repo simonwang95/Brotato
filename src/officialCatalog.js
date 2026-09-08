@@ -78,3 +78,64 @@ export function summarizeOfficialRecords(catalog, kind, entry) {
     display: `${sources.map(sourceLabel).join(" / ")}，${tierLabel}，价格 ${valueLabel}，${unlockedLabel}，${lootLabel}`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// P2-5：共享注册表单一来源 —— 原 strategyGenerator / compendium / 校验脚本
+// 各自维护的重复映射与解析函数，统一收敛到这里。
+// ---------------------------------------------------------------------------
+
+// 武器套装标签（统一命名：刀刃 / 火焰 / 辅助）。
+export const WEAPON_SET_LABELS = {
+  blade: "刀刃",
+  blunt: "钝器",
+  ethereal: "幽魂",
+  explosive: "爆炸",
+  fire: "火焰",
+  gun: "枪械",
+  heavy: "重型",
+  legendary: "传奇",
+  medical: "医疗",
+  medieval: "中世纪",
+  musical: "乐器",
+  naval: "海军",
+  precise: "精准",
+  primitive: "原始",
+  support: "辅助",
+  tool: "工具",
+  unarmed: "徒手",
+};
+
+// 角色 id -> 官方 nameKey 覆盖（oneArmed 的官方键是 CHARACTER_ONE_ARM）。
+export const CHARACTER_NAME_KEY_OVERRIDES = {
+  oneArmed: "CHARACTER_ONE_ARM",
+};
+
+// nameKey -> 展示名：去掉 WEAPON_/ITEM_/CHARACTER_ 前缀，SMG/DEX 保留缩写。
+export function displayNameFromNameKey(nameKey) {
+  return String(nameKey)
+    .replace(/^(WEAPON|ITEM|CHARACTER)_/, "")
+    .toLowerCase()
+    .split("_")
+    .map((word) => {
+      if (word === "smg") return "SMG";
+      if (word === "dex") return "DEX";
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+}
+
+// 套装资源路径 -> 套装 id：优先锚定 <id>_set_data.tres 结尾，
+// 回退到任意 /sets/<id>/ 段（两种历史实现都兼容）。
+export function setIdFromPath(path) {
+  if (typeof path !== "string" || !path) return null;
+  return (
+    path.match(/sets\/([^/]+)\/\1_set_data\.tres$/)?.[1] ??
+    path.match(/sets\/([^/]+)\//)?.[1] ??
+    null
+  );
+}
+
+// 标签归一化（小写比较用）。
+export function normalizeTag(tag) {
+  return String(tag).toLowerCase();
+}

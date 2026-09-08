@@ -28,6 +28,7 @@ const DATA_FILES = [
 const BROWSER_SRC_FILES = [
   "app.js",
   "calculator.js",
+  "textParse.js",
   "compendium.js",
   "dataValidation.js",
   "fieldSchema.js",

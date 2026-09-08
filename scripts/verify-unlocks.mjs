@@ -1,5 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
-import { findOfficialRecords, getOfficialNameKey, toOfficialNameKey } from "../src/officialCatalog.js";
+import {
+  CHARACTER_NAME_KEY_OVERRIDES,
+  findOfficialRecords,
+  getOfficialNameKey,
+  toOfficialNameKey,
+} from "../src/officialCatalog.js";
 import { OFFICIAL_CHARACTER_UNLOCKS } from "../src/officialUnlocks.js";
 import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData.js";
 
@@ -21,10 +26,6 @@ const unlockRecordsByCharacterId = new Map(
 const catalogGapByCharacterId = new Map(
   (catalogGaps.records ?? []).map((record) => [record.characterId, record]),
 );
-
-const CHARACTER_NAME_KEY_OVERRIDES = {
-  oneArmed: "CHARACTER_ONE_ARM",
-};
 
 const UNLOCK_CHARACTER_ID_ALIASES = {
   oneArm: "oneArmed",

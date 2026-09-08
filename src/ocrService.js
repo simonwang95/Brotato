@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getAvailableCharacters } from "./strategyGenerator.js";
 import { readImageDimensions } from "./imageValidation.js";
+import { parseJsonFromText } from "./textParse.js";
 
 export { readImageDimensions } from "./imageValidation.js";
 
@@ -24,20 +25,6 @@ export function parseEnvLocal(text) {
   }, {});
 }
 
-export function parseJsonFromText(text) {
-  if (!text) return null;
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  const candidate = fenced ?? (start >= 0 && end > start ? text.slice(start, end + 1) : "");
-  if (!candidate.trim()) return null;
-
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    return null;
-  }
-}
 
 function numberFromEnv(value, fallback) {
   const parsed = Number(value);

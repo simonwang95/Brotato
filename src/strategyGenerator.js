@@ -9,7 +9,15 @@ import {
   UNLOCK_OPTIONS,
   WEAPONS,
 } from "./strategyData.js";
-import { summarizeOfficialRecords, toOfficialNameKey } from "./officialCatalog.js";
+import {
+  CHARACTER_NAME_KEY_OVERRIDES,
+  WEAPON_SET_LABELS,
+  displayNameFromNameKey,
+  normalizeTag,
+  setIdFromPath,
+  summarizeOfficialRecords,
+  toOfficialNameKey,
+} from "./officialCatalog.js";
 import {
   calculateItemEffectDps,
   calculateKillGrowthPer100Kills,
@@ -17,30 +25,6 @@ import {
   calculateScenarioDps,
 } from "./scenarioCalculator.js";
 import { framesToSeconds } from "./calculator.js";
-
-const WEAPON_SET_LABELS = {
-  blade: "剑类",
-  blunt: "钝器",
-  ethereal: "幽魂",
-  explosive: "爆炸",
-  fire: "火焰",
-  gun: "枪械",
-  heavy: "重型",
-  legendary: "传奇",
-  medical: "医疗",
-  medieval: "中世纪",
-  musical: "乐器",
-  naval: "海军",
-  precise: "精准",
-  primitive: "原始",
-  support: "辅助",
-  tool: "工具",
-  unarmed: "徒手",
-};
-
-const CHARACTER_NAME_KEY_OVERRIDES = {
-  oneArmed: "CHARACTER_ONE_ARM",
-};
 
 const OFFICIAL_STAT_TO_PLAN_STAT = {
   stat_max_hp: "maxHp",
@@ -244,19 +228,6 @@ function resolveItem(entry, officialCatalog) {
   };
 }
 
-function displayNameFromNameKey(nameKey) {
-  return nameKey
-    .replace(/^(WEAPON|ITEM)_/, "")
-    .toLowerCase()
-    .split("_")
-    .map((word) => {
-      if (word === "smg") return "SMG";
-      if (word === "dex") return "DEX";
-      return word.charAt(0).toUpperCase() + word.slice(1);
-    })
-    .join(" ");
-}
-
 function localizationForNameKey(localization, nameKey) {
   return localization?.entries?.[nameKey] ?? null;
 }
@@ -377,10 +348,6 @@ function inferWeaponStatNote(weapon) {
 
   if (!parts.length) parts.push(weapon.type);
   return `主要看 ${parts.join(" / ")}；攻速、总伤害和生存阈值仍需按角色补齐。`;
-}
-
-function setIdFromPath(path) {
-  return path?.match(/sets\/([^/]+)\/\1_set_data\.tres$/)?.[1] ?? null;
 }
 
 function weaponTagSets(weapon) {
@@ -561,10 +528,6 @@ function entryAllowedByCharacter(entry, plan) {
   if (weaponTypes.length && !weaponTypes.some((weaponType) => weaponType === 0)) return false;
 
   return true;
-}
-
-function normalizeTag(tag) {
-  return String(tag).toLowerCase();
 }
 
 function entryText(entry, target) {

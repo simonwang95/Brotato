@@ -1,29 +1,16 @@
 import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "./strategyData.js";
-import { getOfficialNameKey, toOfficialNameKey } from "./officialCatalog.js";
+import {
+  CHARACTER_NAME_KEY_OVERRIDES,
+  WEAPON_SET_LABELS,
+  displayNameFromNameKey,
+  getOfficialNameKey,
+  setIdFromPath,
+  toOfficialNameKey,
+} from "./officialCatalog.js";
 
 const SOURCE_LABELS = {
   base: "原版",
   abyssalTerrors: "深海魔怪",
-};
-
-const SET_LABELS = {
-  blade: "刀刃",
-  blunt: "钝器",
-  fire: "元素",
-  ethereal: "幽魂",
-  explosive: "爆炸",
-  gun: "枪械",
-  heavy: "重型",
-  legendary: "传奇",
-  medical: "医疗",
-  medieval: "中世纪",
-  musical: "乐器",
-  naval: "海军",
-  precise: "精准",
-  primitive: "原始",
-  support: "支援",
-  tool: "工具",
-  unarmed: "徒手",
 };
 
 const STAT_LABELS = {
@@ -226,10 +213,6 @@ const BINARY_EFFECT_KEYS = new Set([
   "no_ranged_weapons",
 ]);
 
-const CHARACTER_NAME_KEY_OVERRIDES = {
-  oneArmed: "CHARACTER_ONE_ARM",
-};
-
 const UNLOCK_CHARACTER_ID_ALIASES = {
   oneArmed: "oneArm",
 };
@@ -238,15 +221,6 @@ function camelIdFromCatalogId(id) {
   return String(id)
     .replace(/^character_/, "")
     .replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase());
-}
-
-function displayNameFromNameKey(nameKey) {
-  return String(nameKey)
-    .replace(/^CHARACTER_/, "")
-    .toLowerCase()
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function unique(values) {
@@ -273,13 +247,8 @@ function boolStateLabel(values, yesLabel, noLabel, mixedLabel, unknownLabel = "�
   return cleanValues[0] ? yesLabel : noLabel;
 }
 
-function setIdFromPath(path) {
-  const match = String(path).match(/sets\/([^/]+)\//);
-  return match?.[1] ?? null;
-}
-
 function setLabelFromId(setId) {
-  return SET_LABELS[String(setId).replace(/^set_/, "")] ?? setId ?? "未知套装";
+  return WEAPON_SET_LABELS[String(setId).replace(/^set_/, "")] ?? setId ?? "未知套装";
 }
 
 function statLabel(stat) {
@@ -1121,14 +1090,14 @@ function summarizeCatalogRecordGroup(nameKey, records, localization, strategyEnt
       "掉落状态混合",
       "掉落状态未知",
     ),
-    setLabels: setIds.map((setId) => SET_LABELS[setId] ?? setId),
+    setLabels: setIds.map((setId) => WEAPON_SET_LABELS[setId] ?? setId),
     setBonuses: setIds
       .map((setId) => {
         const set = setIndex?.get(setId);
         if (!set || !set.bonuses?.length) return null;
         return {
           setId,
-          label: SET_LABELS[setId] ?? setId,
+          label: WEAPON_SET_LABELS[setId] ?? setId,
           bonuses: set.bonuses,
         };
       })
