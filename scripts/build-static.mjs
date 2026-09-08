@@ -27,6 +27,9 @@ const DATA_FILES = [
 // 浏览器可达的 src 模块（排除服务端专用的 ocrService.js，避免泄漏到公开目录）
 const BROWSER_SRC_FILES = [
   "app.js",
+  "ui/simulatorParse.js",
+  "ui/ocrAdapter.js",
+  "ui/render.js",
   "calculator.js",
   "textParse.js",
   "compendium/labels.js",

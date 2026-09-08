@@ -18,7 +18,7 @@ const scriptPath = join(rootDir, "scripts", "health-check.mjs");
 
 // 与 scripts/health-check.mjs 的 JS_MODULES 列表一致（P2-5 模块拆分后为相对路径，含子目录）。
 const JS_MODULES = [
-  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
+  "app.js", "ui/simulatorParse.js", "ui/ocrAdapter.js", "ui/render.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
   "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
   "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
   "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
