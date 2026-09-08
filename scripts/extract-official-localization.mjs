@@ -279,11 +279,12 @@ export function extractLocalization({ installDir: dir, catalog, partial = false 
       missingPackages,
     };
   }
-  if (missingPackages.includes("base") && !partial) {
-    const baseInput = inputs.find((input) => input.id === "base");
+  // 默认 base 与 DLC 包都必须存在：任一缺失时正式抽取失败
+  if (!partial && missingPackages.length) {
+    const missingInputs = inputs.filter((input) => missingPackages.includes(input.id));
     return {
       localization: null,
-      error: `缺少必需的 base 包：${baseInput.path}（使用 --partial 可继续）`,
+      error: `缺少必需的输入包：${missingInputs.map((input) => input.path).join("、")}（使用 --partial 可继续）`,
       missingPackages,
     };
   }

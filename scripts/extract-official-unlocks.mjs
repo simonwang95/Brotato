@@ -350,7 +350,7 @@ function extractCharacterUnlocks(
     .sort((left, right) => left.characterId.localeCompare(right.characterId));
 }
 
-export function extractUnlocks({ installDir: dir } = {}) {
+export function extractUnlocks({ installDir: dir, partial = false } = {}) {
   const basePath = join(dir, "Brotato.app/Contents/Resources/Brotato.pck");
   const dlcPath = join(dir, "BrotatoAbyssalTerrors.pck");
 
@@ -360,6 +360,15 @@ export function extractUnlocks({ installDir: dir } = {}) {
       unlocks: null,
       error: `Missing Brotato base package: ${basePath}`,
       missingPackages: ["base"],
+    };
+  }
+
+  // 默认 DLC 包也是必需的：缺少时正式抽取失败
+  if (!partial && !existsSync(dlcPath)) {
+    return {
+      unlocks: null,
+      error: `缺少必需的输入包：${dlcPath}（使用 --partial 可仅用 base 抽取）`,
+      missingPackages: ["abyssalTerrors"],
     };
   }
 
@@ -410,8 +419,9 @@ export function extractUnlocks({ installDir: dir } = {}) {
 
 function runCli() {
   const write = process.argv.includes("--write");
+  const partial = process.argv.includes("--partial");
 
-  const result = extractUnlocks({ installDir });
+  const result = extractUnlocks({ installDir, partial });
   if (result.error) {
     console.error(`抽取失败：${result.error}`);
     process.exit(1);

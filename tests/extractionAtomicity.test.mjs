@@ -256,6 +256,9 @@ function buildBasePck({ includeZh = true, includeIcons = true, includeEffect = t
   return buildPck(files);
 }
 
+// 空 DLC .pck：88 字节（84 头 + fileCount=0），满足「DLC 包存在」但不引入任何记录。
+const buildDlcPck = () => buildPck([]);
+
 // ===== 环境搭建助手 =====
 
 function setupFakeRepo({ allowlist = [] } = {}) {
@@ -390,7 +393,7 @@ function cleanup(...dirs) {
 // ===== 测试 2：缺少简中翻译 → extract-all 失败，数据未改动 =====
 {
   const repo = setupFakeRepo();
-  const install = setupFakeInstall({ basePck: buildBasePck({ includeZh: false }) });
+  const install = setupFakeInstall({ basePck: buildBasePck({ includeZh: false }), dlcPck: buildDlcPck() });
   const dataDir = join(repo, "data");
   const before = sha256OfDir(dataDir);
   const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
@@ -407,7 +410,7 @@ function cleanup(...dirs) {
 // ===== 测试 3：缺少图标且未白名单 → extract-all 失败，数据未改动 =====
 {
   const repo = setupFakeRepo();
-  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }) });
+  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }), dlcPck: buildDlcPck() });
   const dataDir = join(repo, "data");
   const before = sha256OfDir(dataDir);
   const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
@@ -424,7 +427,7 @@ function cleanup(...dirs) {
 // ===== 测试 4：完整抽取 → 成功，产物互相一致，数据更新，无暂存残留 =====
 {
   const repo = setupFakeRepo();
-  const install = setupFakeInstall({ basePck: buildBasePck() });
+  const install = setupFakeInstall({ basePck: buildBasePck(), dlcPck: buildDlcPck() });
   const dataDir = join(repo, "data");
   const before = sha256OfDir(dataDir);
   const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
@@ -501,7 +504,7 @@ function cleanup(...dirs) {
       { recordId: "character_test" },
     ],
   });
-  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }) });
+  const install = setupFakeInstall({ basePck: buildBasePck({ includeIcons: false }), dlcPck: buildDlcPck() });
   const dataDir = join(repo, "data");
   const before = sha256OfDir(dataDir);
   const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
@@ -512,6 +515,48 @@ function cleanup(...dirs) {
     `缺失图标已白名单时 extract-all 应成功。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
   );
   assert.notEqual(after, before, "成功抽取（白名单）后 data 应被更新");
+  cleanup(repo, install);
+}
+
+// ===== 测试 6：缺少 DLC 包 → 默认失败，数据未改动，无暂存残留 =====
+{
+  const repo = setupFakeRepo();
+  const install = setupFakeInstall({ basePck: buildBasePck() });
+  const dataDir = join(repo, "data");
+  const before = sha256OfDir(dataDir);
+  const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
+  const after = sha256OfDir(dataDir);
+  assert.notEqual(
+    result.status,
+    0,
+    `缺少 DLC 包时 extract-all 默认应失败。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+  );
+  assert.equal(after, before, "抽取失败（缺 DLC 包）时 data 应保持不变");
+  for (const f of readdirSync(repo)) {
+    assert.ok(!f.includes(".staging"), `抽取失败后不应残留暂存目录：${f}`);
+  }
+  cleanup(repo, install);
+}
+
+// ===== 测试 7：缺少 DLC 包 + --partial → 成功（仅用 base 抽取），数据更新 =====
+{
+  const repo = setupFakeRepo();
+  const install = setupFakeInstall({ basePck: buildBasePck() });
+  const dataDir = join(repo, "data");
+  const before = sha256OfDir(dataDir);
+  const result = runScript("extract-all.mjs", ["--write", "--partial"], { installDir: install, cwd: repo });
+  const after = sha256OfDir(dataDir);
+  assert.equal(
+    result.status,
+    0,
+    `缺少 DLC 包时 --partial 应成功。stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+  );
+  assert.notEqual(after, before, "成功抽取（--partial）后 data 应被更新");
+  const catalog = JSON.parse(readFileSync(join(dataDir, "official-catalog.json"), "utf8"));
+  assert.equal(catalog.records.length, 3, "catalog 应含 base 的 3 条记录");
+  for (const f of readdirSync(repo)) {
+    assert.ok(!f.includes(".staging"), `成功抽取后不应残留暂存目录：${f}`);
+  }
   cleanup(repo, install);
 }
 

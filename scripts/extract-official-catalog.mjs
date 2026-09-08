@@ -503,11 +503,12 @@ export function extractCatalog({ installDir: dir, partial = false } = {}) {
       loadedPackages,
     };
   }
-  if (missingPackages.includes("base") && !partial) {
-    const baseInput = inputs.find((input) => input.id === "base");
+  // 默认 base 与 DLC 包都必须存在：任一缺失时正式抽取失败
+  if (!partial && missingPackages.length) {
+    const missingInputs = inputs.filter((input) => missingPackages.includes(input.id));
     return {
       catalog: null,
-      error: `缺少必需的 base 包：${baseInput.path}（使用 --partial 可仅用 DLC 抽取）`,
+      error: `缺少必需的输入包：${missingInputs.map((input) => input.path).join("、")}（使用 --partial 可仅用可用包抽取）`,
       missingPackages,
       loadedPackages,
     };

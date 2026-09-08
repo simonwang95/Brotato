@@ -1,8 +1,10 @@
 // P2-4：一次性完整抽取。
 // 顺序：catalog → assets → localization → unlocks → effect-decoding。
-// 全部产物先写入同一个暂存目录，组合校验（validateExtractionSet）通过后才原子换入 data/；
-// 任何一步失败都不会改动现有稳定数据。
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+// 全部产物先写入同一个暂存目录，组合校验（validateExtractionSet）通过后，
+// 把整个 data/ 目录（现有非抽取文件 + 4 个新 JSON + assets）整套原子换入；
+// 任何一步失败都不会改动现有稳定数据，也不会留下暂存目录。
+// 包要求：默认 base 与 DLC 包都必须存在（缺一即失败）；--partial 容忍缺失包，仅用可用包抽取。
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -31,13 +33,22 @@ const OUTPUTS = [
 function runCli() {
   const args = process.argv.slice(2);
   const write = args.includes("--write");
+  const partial = args.includes("--partial");
 
   const staging = makeStagingDir(process.cwd(), "extract-all");
   const stagedDataDir = join(staging, "data");
   mkdirSync(stagedDataDir, { recursive: true });
+  // process.exit() 不会执行 finally 块；注册 exit 兜底，保证任何退出路径都清理暂存目录。
+  process.on("exit", () => {
+    try {
+      removeStaging(staging);
+    } catch {
+      // 忽略清理失败
+    }
+  });
   try {
     // 1. catalog
-    const catalogResult = extractCatalog({ installDir });
+    const catalogResult = extractCatalog({ installDir, partial });
     if (catalogResult.error) {
       console.error(`[catalog] ${catalogResult.error}`);
       process.exit(1);
@@ -45,7 +56,7 @@ function runCli() {
     const catalog = catalogResult.catalog;
 
     // 2. assets（图片写入暂存 data 目录）
-    const assetsResult = extractAssets({ installDir, catalog, assetsRoot: stagedDataDir });
+    const assetsResult = extractAssets({ installDir, catalog, assetsRoot: stagedDataDir, partial });
     if (assetsResult.error) {
       console.error(`[assets] ${assetsResult.error}`);
       process.exit(1);
@@ -53,14 +64,14 @@ function runCli() {
     const catalogWithImages = assetsResult.catalog;
 
     // 3. localization
-    const localizationResult = extractLocalization({ installDir, catalog: catalogWithImages });
+    const localizationResult = extractLocalization({ installDir, catalog: catalogWithImages, partial });
     if (localizationResult.error) {
       console.error(`[localization] ${localizationResult.error}`);
       process.exit(1);
     }
 
     // 4. unlocks
-    const unlocksResult = extractUnlocks({ installDir });
+    const unlocksResult = extractUnlocks({ installDir, partial });
     if (unlocksResult.error) {
       console.error(`[unlocks] ${unlocksResult.error}`);
       process.exit(1);
@@ -112,14 +123,18 @@ function runCli() {
       return;
     }
 
-    // 原子换入：4 个 JSON + assets 目录
-    for (const name of OUTPUTS) {
-      atomicWriteFile(join(dataDir, name), readFileSync(join(stagedDataDir, name)));
+    // 原子换入：把整个 data/ 目录暂存后一次 rename 换入。
+    // 现有 data/ 中的非抽取产物（白名单等）原样带入暂存目录；
+    // 若新抽取没有生成 assets（如全部缺失），保留旧 assets 避免误删。
+    if (existsSync(dataDir)) {
+      for (const name of readdirSync(dataDir)) {
+        if (OUTPUTS.includes(name)) continue; // 由新产物覆盖
+        if (name === "assets" && existsSync(join(stagedDataDir, "assets"))) continue; // 由新抽取的 assets 覆盖
+        cpSync(join(dataDir, name), join(stagedDataDir, name), { recursive: true });
+      }
     }
-    if (existsSync(join(stagedDataDir, "assets"))) {
-      atomicSwapDirectory(join(dataDir, "assets"), join(stagedDataDir, "assets"));
-    }
-    console.log("完整抽取完成，data/ 已原子更新。");
+    atomicSwapDirectory(dataDir, stagedDataDir);
+    console.log("完整抽取完成，data/ 已整套原子更新。");
   } finally {
     removeStaging(staging);
   }
