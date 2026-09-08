@@ -90,8 +90,8 @@ if (versionDirs.length === 0) {
 } else {
   const jsDir = join(srcDir, versionDirs[0]);
   const jsFiles = collectJsFiles(jsDir);
-  // 阈值随模块拆分（P2-5）演进：当前 15 个顶层模块，拆分后在 Phase 7 上调。
-  if (jsFiles.length < 15) fail(`浏览器 JS 产物不足（${jsFiles.length}/15）`);
+  // 阈值随模块拆分（P2-5）演进：P2-5 完成后共 34 个 JS 模块（含 strategyData/、strategyGenerator/、compendium/、ui/ 子目录），阈值取 30 留少量容差。
+  if (jsFiles.length < 30) fail(`浏览器 JS 产物不足（${jsFiles.length}/30）`);
   else jsFiles.forEach((f) => checkFile(join("src", versionDirs[0], f), `src/${versionDirs[0]}/${f}`));
 }
 // 哈希数据文件（来自 manifest）
