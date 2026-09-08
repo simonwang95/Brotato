@@ -9,18 +9,20 @@
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 const scriptPath = join(rootDir, "scripts", "health-check.mjs");
 
-// 与 scripts/health-check.mjs 的 JS_MODULES 列表一致（P1-8 版本目录模块）。
+// 与 scripts/health-check.mjs 的 JS_MODULES 列表一致（P2-5 模块拆分后为相对路径，含子目录）。
 const JS_MODULES = [
-  "app", "calculator", "fieldSchema", "scenarioCalculator", "strategyGenerator",
-  "compendium", "strategyData", "scenarioData", "officialCatalog", "officialUnlocks",
-  "renderUtils", "imageValidation", "weaponImport",
+  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "strategyGenerator.js",
+  "compendium.js", "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
+  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
+  "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
+  "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
 ];
 
 // F1：固定假哈希保证最小产物确定、可复现。
@@ -59,7 +61,9 @@ function buildMinimalArtifact(pub) {
   const jsDir = join(pub, FAKE.jsDir);
   mkdirSync(jsDir, { recursive: true });
   for (const module of JS_MODULES) {
-    writeFileSync(join(jsDir, `${module}.js`), `export const NAME = "${module}";\n`);
+    const filePath = join(jsDir, module);
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(filePath, `export const NAME = "${module}";\n`);
   }
   mkdirSync(join(pub, "data"), { recursive: true });
   writeFileSync(join(pub, "data", "manifest.json"), JSON.stringify({ version: "test", files: FAKE.data }, null, 2));

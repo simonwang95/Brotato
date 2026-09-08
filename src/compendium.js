@@ -1,4 +1,4 @@
-import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "./strategyData.js";
+import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "./strategyData/index.js";
 import {
   CHARACTER_NAME_KEY_OVERRIDES,
   WEAPON_SET_LABELS,

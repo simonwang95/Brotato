@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { CHARACTER_GUIDES } from "../src/strategyData.js";
+import { CHARACTER_GUIDES } from "../src/strategyData/index.js";
 import { displayNameFromNameKey } from "../src/officialCatalog.js";
 
 const unlocksPath = process.env.BROTATO_UNLOCKS_PATH || "data/official-unlocks.json";

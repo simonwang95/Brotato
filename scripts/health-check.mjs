@@ -145,14 +145,17 @@ else {
 console.log("\n核心 JS 模块（版本目录）");
 const jsDirMatch = /^(\/src\/v[^/]+)\//.exec(scriptPath ?? "");
 const jsDir = jsDirMatch ? jsDirMatch[1] : null;
+// P2-5：模块列表为相对路径（strategyData 已拆分为子目录）。
 const JS_MODULES = [
-  "app", "calculator", "fieldSchema", "scenarioCalculator", "strategyGenerator",
-  "compendium", "strategyData", "scenarioData", "officialCatalog", "officialUnlocks",
-  "renderUtils", "imageValidation", "weaponImport",
+  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "strategyGenerator.js",
+  "compendium.js", "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
+  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
+  "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
+  "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
 ];
 if (jsDir) {
   for (const module of JS_MODULES) {
-    await check(`模块 ${module}.js`, `${jsDir}/${module}.js`);
+    await check(`模块 ${module}`, `${jsDir}/${module}`);
   }
 } else {
   checks += 1;

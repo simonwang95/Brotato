@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { findOfficialRecords, getOfficialNameKey } from "../src/officialCatalog.js";
-import { ITEMS, WEAPONS } from "../src/strategyData.js";
+import { ITEMS, WEAPONS } from "../src/strategyData/index.js";
 
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));

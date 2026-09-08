@@ -6,7 +6,7 @@ import {
   toOfficialNameKey,
 } from "../src/officialCatalog.js";
 import { OFFICIAL_CHARACTER_UNLOCKS } from "../src/officialUnlocks.js";
-import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData.js";
+import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData/index.js";
 
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
 const unlocksPath = process.env.BROTATO_UNLOCKS_PATH || "data/official-unlocks.json";

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
-import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData.js";
+import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData/index.js";
 import { ITEM_EFFECTS } from "../src/scenarioData.js";
 
 const defaultInstallDir = join(

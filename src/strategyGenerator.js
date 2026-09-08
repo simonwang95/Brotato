@@ -8,7 +8,7 @@ import {
   STAT_LABELS,
   UNLOCK_OPTIONS,
   WEAPONS,
-} from "./strategyData.js";
+} from "./strategyData/index.js";
 import {
   CHARACTER_NAME_KEY_OVERRIDES,
   WEAPON_SET_LABELS,

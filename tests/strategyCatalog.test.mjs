@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { findOfficialRecords, getOfficialNameKey } from "../src/officialCatalog.js";
-import { ITEMS, WEAPONS } from "../src/strategyData.js";
+import { ITEMS, WEAPONS } from "../src/strategyData/index.js";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 
