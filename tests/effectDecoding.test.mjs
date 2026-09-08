@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { formatEffectDetail } from "../src/compendium.js";
+import { formatEffectDetail } from "../src/compendium/index.js";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 const manifest = JSON.parse(readFileSync("data/official-effect-decoding.json", "utf8"));

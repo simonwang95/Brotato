@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { formatEffectDetail } from "../src/compendium.js";
+import { formatEffectDetail } from "../src/compendium/index.js";
 import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
 import {
   EXTRACTION_SCHEMA_VERSION,

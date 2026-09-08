@@ -147,7 +147,7 @@ const jsDirMatch = /^(\/src\/v[^/]+)\//.exec(scriptPath ?? "");
 const jsDir = jsDirMatch ? jsDirMatch[1] : null;
 // P2-5：模块列表为相对路径（strategyData / strategyGenerator 已拆分为子目录）。
 const JS_MODULES = [
-  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium.js",
+  "app.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
   "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
   "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
   "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",

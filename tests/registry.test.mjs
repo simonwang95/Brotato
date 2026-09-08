@@ -64,9 +64,13 @@ const STRATEGY_GENERATOR_MODULES = [
   "src/strategyGenerator/format.js", "src/strategyGenerator/index.js",
 ];
 const REGISTRY_PATTERNS = ["const WEAPON_SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath", "function normalizeTag"];
+const COMPENDIUM_MODULES = [
+  "src/compendium/labels.js", "src/compendium/format.js", "src/compendium/build.js", "src/compendium/index.js",
+];
+const COMPENDIUM_PATTERNS = ["const SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath"];
 const SINGLE_SOURCE_RULES = [
   ...STRATEGY_GENERATOR_MODULES.map((file) => [file, REGISTRY_PATTERNS]),
-  ["src/compendium.js", ["const SET_LABELS", "const CHARACTER_NAME_KEY_OVERRIDES", "function displayNameFromNameKey", "function setIdFromPath"]],
+  ...COMPENDIUM_MODULES.map((file) => [file, COMPENDIUM_PATTERNS]),
   ["src/app.js", ["function parseJsonFromText"]],
   ["src/ocrService.js", ["export function parseJsonFromText"]],
 ];

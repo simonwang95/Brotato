@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { buildCompendium, formatEffectDetail } from "../src/compendium.js";
+import { buildCompendium, formatEffectDetail } from "../src/compendium/index.js";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 const localization = JSON.parse(readFileSync("data/official-localization.json", "utf8"));

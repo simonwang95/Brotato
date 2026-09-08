@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildCompendium, formatSetBonusEffects } from "../src/compendium.js";
+import { buildCompendium, formatSetBonusEffects } from "../src/compendium/index.js";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 const localization = JSON.parse(readFileSync("data/official-localization.json", "utf8"));

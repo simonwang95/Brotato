@@ -11,7 +11,7 @@ import {
   getAvailableItemEffects,
   getAvailableScenarios,
 } from "./scenarioData.js";
-import { buildCompendium, formatSetBonusEffects } from "./compendium.js";
+import { buildCompendium, formatSetBonusEffects } from "./compendium/index.js";
 import {
   DECODE_STATUS_LABELS,
   EVIDENCE_LEVELS,
