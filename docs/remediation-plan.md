@@ -693,7 +693,7 @@
 - 单独 CLI（`extract-official-catalog` / `extract-official-assets` / `report-effect-decoding`）补 `process.on("exit")` 兜底，保证任何退出路径都清理暂存目录（`process.exit` 不执行 finally）。
 - fixture 测试新增：缺图标未白名单 → 失败且数据不变、无残留；完整抽取 → 成功、本套产物更新、非本套产物保留；缺图标已白名单 → 成功（共 10 项，全部通过）。
 
-### [ ] P2-5 拆分单体模块并统一版本治理
+### [x] P2-5 拆分单体模块并统一版本治理
 
 问题：
 
@@ -724,6 +724,30 @@
 - 评分规则、渲染、OCR 和数据抽取可以分别测试，不依赖加载整个应用。
 - 重复 parser/registry 被合并，关键 Schema 只有一个来源。
 - package、页面、构建产物和发布标签使用同一版本。
+
+完成说明（2026-09-08，分支 feat/p2，提交 c31d289 → 9eae8f8）：
+
+版本治理：
+
+- `package.json` 版本 `0.4.0` 为单一版本来源，构建注入页面显示、manifest 与构建产物；`verify-build` 增加版本一致性门禁（c31d289）。
+- 固定 Node LTS：`.nvmrc`（24）、`engines >=22`、CI 矩阵 [22, 24]（c31d289）。
+
+parser/registry 合并：
+
+- `parseJsonFromText` 收敛到 `src/textParse.js` 单一来源；套装/名称映射与数据契约收敛到 `src/officialCatalog.js` 统一 registry；6 个消费方去重；`tests/registry.test.mjs` 提供单一来源回归（1a73935）。
+
+单体模块拆分：
+
+- `strategyData.js`（约 4,169 行）→ 5 个域模块 + 桶文件 `src/strategyData/`（90c744e）。
+- `strategyGenerator.js`（约 2,490 行）→ 7 个域模块 + 桶文件 `src/strategyGenerator/`；130/130 攻略输出字节一致（44405cd）。
+- `compendium.js`（约 1,216 行 / 49 个声明）→ 3 个域模块 + 桶文件 `src/compendium/`（labels/format/build）；`buildCompendium` 输出字节一致（0c83097）。
+- `app.js`（约 1,811 行）提取纯函数模块：`src/ui/simulatorParse.js`（OCR 文本解析）、`src/ui/ocrAdapter.js`（OCR 图片处理）、`src/ui/render.js`（纯渲染构建器）；state 耦合编排（render/renderCompendium/bindControls/数据加载回调）保留在 `app.js`（b545dd9）。
+
+验证：
+
+- 评分规则（strategyGenerator 域模块）、渲染（ui/render.js）、OCR（ui/simulatorParse.js + ui/ocrAdapter.js）均可在 Node 独立导入测试，不依赖加载整个应用。
+- 拆分后浏览器 JS 产物共 34 个模块；`verify-build` JS 产物阈值 15 → 30（9eae8f8）。
+- 全量验证通过：26 项自动化测试、35 项浏览器烟测、构建（JS 502.2KB / 预算 520KB）、`verify-build` 52 项检查、6 个数据 verifier、`git diff --check`。
 
 ## 推荐实施顺序
 
