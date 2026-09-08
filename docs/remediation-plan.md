@@ -630,6 +630,14 @@
 - 可分享状态编码进 URL 命名参数；导入数据复用统一 Schema，坏配置不污染状态。
 - 自动化测试：`tests/statePersistence.test.mjs`、`tests/browserSmoke.test.mjs`（6 项 P2-3 烟测）。
 
+评审修复说明（2026-09-08，分支 feat/p2，提交 5dc20f9）：
+
+- 草稿保存覆盖全部输入变更：`scheduleDraftSave` 现由 `renderResults` / `renderStrategyGuide` / `syncAppRoute` 与各图鉴处理器统一排入（此前仅 `render()` 排入，普通数值输入、攻略参数、图鉴筛选等刷新后丢失）。
+- 图鉴搜索词写入 URL：新增 `syncCompendiumHash`（replaceState 不触发 hashchange）；URL 无 `q` 时 `syncCompendiumRoute` 一律清空内存搜索词；`restoreInitialState` 的 hashWins 分支重跑 `syncCompendiumRoute`，使 URL 的 tab/搜索词优先于本地草稿。
+- 清除数据改用 `history.replaceState`：hash 赋值会异步触发 hashchange → `syncAppRoute` 重新排入保存，导致清除后存储又被写入默认草稿。
+- 可访问性：`#sim-sticky-summary` 移除 `aria-live`（连续更新展示区；离散播报由隐藏的 `calc-live-status` 负责），a11y 测试新增非 live region 断言。
+- 浏览器烟测新增：延迟输入触发草稿保存、搜索词写入 URL、URL 优先于草稿（共 31 项，全部通过）。
+
 ### [x] P2-4 强化数据抽取的原子性和失败语义
 
 问题：
@@ -663,6 +671,14 @@
 - 全部产物先写入暂存目录，组合校验（`validateExtractionSet`）通过后原子换入 `data/`（`scripts/atomic-write.mjs`）。
 - 新增 `extract-all.mjs` 编排与 `scripts/validate-extraction.mjs` 组合校验器；缺失图片写入显式 allowlist。
 - fixture 测试覆盖失败路径与原子替换：`tests/extractionAtomicity.test.mjs`。
+
+评审修复说明（2026-09-08，分支 feat/p2，提交 6b2eee5）：
+
+- `extract-all.mjs` 现解析 `--partial` 并传递给全部 4 个抽取器；默认要求 base 与 DLC 齐备，缺失任一即失败（列出全部缺失路径），`--partial` 容忍缺失。
+- 最终提交为整套原子替换：全部数据文件先复制进暂存目录，再单次 `atomicSwapDirectory` 换入 `data/`（此前 4 个 JSON 逐个写入，中途失败会留下新旧混合）。
+- 失败时暂存目录必被清理：`finally` 之外增加 `process.on("exit")` 兜底（`process.exit` 不执行 finally）。
+- `extract:all` 现同步运行 `sync-official-unlock-module.mjs` 与 `compare-official-data.mjs --ref HEAD`（此前仅 `extract:unlocks` 运行同步脚本）。
+- fixture 测试新增：缺 DLC → 失败且数据不变、无暂存残留；缺 DLC + `--partial` → 成功并更新数据（共 7 项，全部通过）。
 
 ### [ ] P2-5 拆分单体模块并统一版本治理
 
