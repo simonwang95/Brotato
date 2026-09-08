@@ -149,7 +149,7 @@ const jsDir = jsDirMatch ? jsDirMatch[1] : null;
 const JS_MODULES = [
   "app.js", "ui/simulatorParse.js", "ui/ocrAdapter.js", "ui/render.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
   "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
-  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
+  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js", "dataValidation.js", "statePersistence.js",
   "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
   "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
   "strategyGenerator/access.js", "strategyGenerator/resolution.js", "strategyGenerator/tags.js",
