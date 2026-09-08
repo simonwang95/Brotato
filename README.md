@@ -230,6 +230,15 @@ Lucky 默认允许 DLC 时会优先显示 `Lute（琉特琴）`；切换到“�
 
 角色、武器、物品配图的资产管线见 [docs/assets-and-deployment.md](docs/assets-and-deployment.md)。
 
+## 版本治理
+
+`package.json` 的 `version` 是页面版本、构建产物版本和发布标签的唯一来源：
+
+- 页面：`index.html` 里的 `{{APP_VERSION}}` 占位符由构建（`scripts/build-static.mjs`）和本地 dev-server 注入为 `v<version>`，仓库中不手写版本号。
+- 构建产物：`data/manifest.json` 的 `version` 字段等于 package 版本；`dataVersion` 是数据文件哈希集合的短哈希，数据变化时单独变化。
+- 发布标签：约定 `vX.Y.Z` 与 `package.json` 的 `version` 一致（打标签前用 `npm run build && npm run verify:build` 校验产物版本一致）。
+- Node：`.nvmrc` 固定 24，`package.json` 的 `engines` 要求 `>=22`（受支持的 LTS），CI 在 Node 22/24 矩阵上验证；依赖安装统一用 `npm ci`（`package-lock.json` 已入库）。
+
 ## 后续目标
 
 二期攻略生成器已经接入 64 条官方角色策略模板；`Giant / CHARACTER_GIANT` 仅作为图鉴和校验报告中的已审计目录缺口保留，不进入普通攻略或模拟器选择器。角色、武器和物品图鉴本地化已覆盖当前官方目录，54 条已抽取角色挑战均有精确简中条件；攻略对象直接引用生成的 `src/officialUnlocks.js`，不再保留运行时二次覆盖的占位文案。复杂效果审计当前覆盖 128 条记录，运行时待解码已从 56 条降至 14 条；Lucky、Knight、Ghost、Engineer、Druid、Beast Master、Wounded 的普通/无尽 Top-N，以及 DLC、默认池和六类偏好组合均有固定回归。

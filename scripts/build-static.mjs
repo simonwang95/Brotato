@@ -13,6 +13,10 @@ import { dirname, extname, join } from "node:path";
 
 const outputDir = "public";
 
+// P2-5：单一版本来源 —— package.json 的 version 是页面版本、构建产物版本和发布标签的唯一来源。
+const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const APP_VERSION = packageJson.version;
+
 // 需要内容哈希 + manifest 的运行时数据文件（页面 fetch 的 4 个）
 const DATA_FILES = [
   "official-catalog.json",
@@ -87,8 +91,10 @@ const appVersion = shortHash(Buffer.concat(jsSources));
 const jsDir = join(outputDir, "src", `v${appVersion}`);
 mkdirSync(jsDir, { recursive: true });
 for (const file of BROWSER_SRC_FILES) {
-  copyFileSync(join("src", file), join(jsDir, file));
-  account(join(jsDir, file), "js");
+  const dest = join(jsDir, file);
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(join("src", file), dest);
+  account(dest, "js");
 }
 
 // 6. 内容哈希图片，建立 原路径 -> 哈希路径 映射
@@ -118,6 +124,7 @@ if (existsSync(assetsRoot)) {
 
 // 7. 改写 index.html：CSS / 入口 JS / 硬编码图片引用 -> 哈希名
 let html = readFileSync("index.html", "utf8");
+html = html.split("{{APP_VERSION}}").join(`v${APP_VERSION}`);
 html = html.split("styles.css").join(cssHashed);
 html = html.split("./src/app.js").join(`./src/v${appVersion}/app.js`);
 for (const [orig, hashed] of Object.entries(imageMap)) {
@@ -129,7 +136,7 @@ writeFileSync(join(outputDir, "index.html"), html);
 // 8. 数据 JSON：把图片引用替换为哈希路径，再内容哈希；生成 manifest
 const dataOut = join(outputDir, "data");
 mkdirSync(dataOut, { recursive: true });
-const manifest = { version: "", files: {} };
+const manifest = { version: APP_VERSION, dataVersion: "", files: {} };
 for (const name of DATA_FILES) {
   let content = readFileSync(join("data", name), "utf8");
   for (const [orig, hashed] of Object.entries(imageMap)) {
@@ -148,7 +155,7 @@ for (const entry of readdirSync("data")) {
     account(join(dataOut, entry), "json");
   }
 }
-manifest.version = shortHash(Object.values(manifest.files).join("|"));
+manifest.dataVersion = shortHash(Object.values(manifest.files).join("|"));
 writeFileSync(join(dataOut, "manifest.json"), JSON.stringify(manifest, null, 2));
 account(join(dataOut, "manifest.json"), "json");
 
@@ -165,10 +172,10 @@ for (const type of ["js", "css", "json", "image", "total"]) {
   );
 }
 console.log(
-  `  文件数 ${report.files}（图片 ${Object.keys(imageMap).length} 张，数据 ${DATA_FILES.length} 个哈希 + manifest，JS 版本 v${appVersion}）`,
+  `  文件数 ${report.files}（图片 ${Object.keys(imageMap).length} 张，数据 ${DATA_FILES.length} 个哈希 + manifest，app v${APP_VERSION}，JS 目录 v${appVersion}）`,
 );
 if (report.total > BUDGET.total) {
   console.error(`[build] 失败：总体积 ${fmt(report.total)} 超过硬上限 ${fmt(BUDGET.total)}`);
   process.exit(1);
 }
-console.log(`[build] 构建完成 -> ${outputDir}/（manifest v${manifest.version}）`);
+console.log(`[build] 构建完成 -> ${outputDir}/（app v${manifest.version}，data v${manifest.dataVersion}）`);

@@ -17,6 +17,8 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 const publicDir = join(rootDir, "public");
+// P2-5：单一版本来源 —— package.json 的 version 是页面 / 构建产物 / 发布标签的唯一来源。
+const packageVersion = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8")).version;
 
 let failures = 0;
 let checks = 0;
@@ -68,17 +70,28 @@ checkFile("index.html");
 const cssFiles = readdirSync(publicDir).filter((f) => f.endsWith(".css") && HASH_RE.test(f));
 if (cssFiles.length === 0) fail("缺少哈希 CSS 产物");
 else cssFiles.forEach((f) => checkFile(f));
-// 版本化 JS 目录：/src/v<version>/ 下保持稳定文件名
+// 版本化 JS 目录：/src/v<version>/ 下保持稳定文件名（含子目录模块）
 const srcDir = join(publicDir, "src");
 const versionDirs = existsSync(srcDir)
   ? readdirSync(srcDir, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name.startsWith("v")).map((d) => d.name)
   : [];
+// 递归收集目录下的全部 .js 文件（相对路径），用于校验模块拆分后的产物完整性。
+function collectJsFiles(dir, prefix = "") {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...collectJsFiles(join(dir, entry.name), rel));
+    else if (entry.name.endsWith(".js")) out.push(rel);
+  }
+  return out;
+}
 if (versionDirs.length === 0) {
   fail("缺少版本化 JS 目录（src/v<version>/）");
 } else {
   const jsDir = join(srcDir, versionDirs[0]);
-  const jsFiles = readdirSync(jsDir).filter((f) => f.endsWith(".js"));
-  if (jsFiles.length < 12) fail(`浏览器 JS 产物不足（${jsFiles.length}/12）`);
+  const jsFiles = collectJsFiles(jsDir);
+  // 阈值随模块拆分（P2-5）演进：当前 15 个顶层模块，拆分后在 Phase 7 上调。
+  if (jsFiles.length < 15) fail(`浏览器 JS 产物不足（${jsFiles.length}/15）`);
   else jsFiles.forEach((f) => checkFile(join("src", versionDirs[0], f), `src/${versionDirs[0]}/${f}`));
 }
 // 哈希数据文件（来自 manifest）
@@ -214,6 +227,34 @@ if (publicSize > BUDGET_BYTES) {
   fail(`public/ 体积 ${(publicSize / 1048576).toFixed(1)} MiB 超出预算 ${(BUDGET_BYTES / 1048576).toFixed(0)} MiB`);
 } else {
   pass(`public/ 总体积 ${(publicSize / 1048576).toFixed(1)} MiB（预算 ${(BUDGET_BYTES / 1048576).toFixed(0)} MiB）`);
+}
+
+// --- 6) 版本一致性（P2-5：package / 页面 / 构建产物 / 发布标签同源）---
+section("6) 版本一致性");
+const builtIndexAbs = join(publicDir, "index.html");
+if (!existsSync(builtIndexAbs)) {
+  fail("缺少构建后的 index.html（无法校验页面版本）");
+} else {
+  const builtIndex = readFileSync(builtIndexAbs, "utf8");
+  if (builtIndex.includes("{{APP_VERSION}}")) {
+    fail("构建后 index.html 仍残留 {{APP_VERSION}} 占位符（版本未注入）");
+  }
+  if (!builtIndex.includes(`v${packageVersion}`)) {
+    fail(`构建后 index.html 未包含页面版本 v${packageVersion}`);
+  }
+  if (builtIndex.includes("{{DATA_VERSION}}")) {
+    fail("构建后 index.html 仍残留 {{DATA_VERSION}} 占位符");
+  }
+  if (manifest.version !== packageVersion) {
+    fail(`manifest.version（${manifest.version}）与 package.json version（${packageVersion}）不一致`);
+  } else {
+    pass(`页面 / manifest 版本均为 v${packageVersion}`);
+  }
+  if (typeof manifest.dataVersion !== "string" || manifest.dataVersion.length === 0) {
+    fail("manifest.dataVersion 缺失或为空");
+  } else {
+    pass(`data 版本 v${manifest.dataVersion}`);
+  }
 }
 
 // --- 汇总 ---

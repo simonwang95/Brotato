@@ -2,7 +2,7 @@
 #
 # 每次 push / PR 到 main 时自动运行统一检查，失败即阻止合并：
 #   1) 语法检查（node --check 全部 src / scripts / tests）。
-#   2) 单元测试（npm test，22 个纯 Node 测试，portable）。
+#   2) 单元测试（npm test，纯 Node 测试，portable）。
 #   3) portable 校验器（catalog / recommendations / effects / unlocks / localization / official-data:diff）。
 #   4) 干净构建（npm run build）。
 #   5) 构建产物校验（npm run verify:build：JSON 结构、图片引用、模块/fetch 路径、体积预算）。
@@ -22,8 +22,13 @@ on:
 
 jobs:
   checks:
-    name: 统一检查
+    name: 统一检查（Node ${{ matrix.node-version }}）
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # P2-5：固定受支持的 Node LTS（>=22，见 package.json engines 与 .nvmrc），并在 CI 矩阵验证。
+        node-version: [22, 24]
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -33,7 +38,7 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: 安装依赖
@@ -45,9 +50,8 @@ jobs:
       - name: 语法检查
         run: |
           set -e
-          for f in src/*.js scripts/*.mjs tests/*.mjs; do
-            node --check "$f"
-          done
+          find src scripts tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 |
+            xargs -0 -n1 node --check
           echo "语法检查通过"
 
       - name: 空白与冲突标记检查

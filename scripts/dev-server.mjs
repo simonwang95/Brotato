@@ -9,6 +9,8 @@ import {
 } from "../src/ocrService.js";
 
 const rootDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
+// P2-5：单一版本来源 —— package.json 的 version 注入页面 {{APP_VERSION}} 占位符。
+const APP_VERSION = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8")).version;
 const host = "127.0.0.1";
 const port = Number(process.env.PORT || 5174);
 // 与 api/parse-screenshot.js 保持一致：Vercel Functions 请求体平台上限 4.5 MB。
@@ -248,7 +250,10 @@ function serveStatic(request, response) {
   }
 
   try {
-    const body = readFileSync(resolved.filePath);
+    let body = readFileSync(resolved.filePath);
+    if (resolved.filePath.endsWith("index.html")) {
+      body = Buffer.from(body.toString("utf8").split("{{APP_VERSION}}").join(`v${APP_VERSION}`));
+    }
     response.writeHead(200, {
       "Content-Type": mimeTypes[extname(resolved.filePath)] || "application/octet-stream",
       "Content-Security-Policy": CONTENT_SECURITY_POLICY,
