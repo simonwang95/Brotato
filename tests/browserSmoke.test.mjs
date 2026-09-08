@@ -210,6 +210,32 @@ async function main() {
       ok("图鉴加载更多（当前结果未超首批，无加载更多按钮）");
     }
 
+    // 搜索词应写入 URL（可分享）
+    await page.goto(`${base}/index.html?cb=compq#compendium/weapons`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll(".compendium-card").length > 0, { timeout: 15000 });
+    const qInput = page.locator("#compendium-search");
+    await qInput.fill("slingshot");
+    await qInput.press("Enter");
+    await page.waitForTimeout(300);
+    const hashWithSearch = await page.evaluate(() => location.hash);
+    assert.ok(hashWithSearch.includes("q=slingshot"), `搜索词应写入 URL（实际：${hashWithSearch}）`);
+    ok("图鉴搜索词写入 URL");
+
+    // URL 优先于本地草稿：先存含 characters+draft-search 的草稿，再打开 weapons?q=url-search
+    await page.goto(`${base}/index.html?cb=compd1#compendium/characters`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll(".compendium-card").length > 0, { timeout: 15000 });
+    await page.locator("#compendium-search").fill("draft-search");
+    await page.locator("#compendium-search").press("Enter");
+    await page.waitForTimeout(900); // 等草稿保存
+    await page.goto(`${base}/index.html?cb=compd2#compendium/weapons?q=url-search`, { waitUntil: "domcontentloaded" });
+    // "url-search" 是虚构词，不匹配任何卡片：等待搜索输入框被 URL 值填充（而非等待卡片）。
+    await page.waitForFunction(() => document.getElementById("compendium-search")?.value === "url-search", { timeout: 15000 });
+    const searchRestored = await page.locator("#compendium-search").inputValue();
+    assert.equal(searchRestored, "url-search", `URL 搜索词应优先于本地草稿（实际：${searchRestored}）`);
+    const activeTab = await page.evaluate(() => document.querySelector('[data-compendium-tab][aria-current="true"]')?.dataset.compendiumTab);
+    assert.equal(activeTab, "weapons", `URL tab 应优先于本地草稿（实际：${activeTab}）`);
+    ok("URL 图鉴 tab/搜索词优先于本地草稿");
+
     // F4 带入模拟器：必须进入武器页（角色页没有武器卡片，旧版在此静默跳过导致导入从未被验证）。
     // 导入按钮是武器页的必需控件（强制断言，不允许跳过）；点击后验证：
     // 跳转模拟器 + 来源说明 + 模拟器字段值与官方目录记录一致（展示完整计算精度）。
@@ -590,6 +616,14 @@ async function main() {
       const undoneValue = await page.locator("#stats-fields input[type=number]").first().inputValue();
       assert.equal(undoneValue, "150", "撤销应恢复恢复默认之前的值");
       ok("撤销还原上一状态");
+
+      // 延迟输入（页面加载 500ms 之后）也应触发草稿保存（回归：此前仅 render() 排入保存）
+      await page.waitForTimeout(800);
+      await maxHpInput.fill("170");
+      await page.waitForTimeout(900);
+      const storedLate = await page.evaluate(() => localStorage.getItem("brotato-lab-draft-v1"));
+      assert.ok(storedLate && storedLate.includes('"maxHp":170'), `延迟输入也应存入草稿（实际：${storedLate ? storedLate.slice(0, 160) : "null"}）`);
+      ok("延迟输入触发草稿保存");
     }
 
     // --- 错误降级：OCR API 不可用时不应崩溃 ---

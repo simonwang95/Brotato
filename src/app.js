@@ -918,6 +918,8 @@ function applyCompendiumSearch() {
   state.compendiumSearch = state.compendiumSearchDraft.trim();
   state.compendiumVisibleCount = 24;
   renderCompendium();
+  syncCompendiumHash();
+  scheduleDraftSave();
 }
 
 function clearCompendiumSearchState() {
@@ -925,6 +927,19 @@ function clearCompendiumSearchState() {
   state.compendiumSearchDraft = "";
   const searchInput = $("#compendium-search");
   if (searchInput) searchInput.value = "";
+}
+
+// P2-3：把当前图鉴 tab + 搜索词写回 URL（可分享）。
+// replaceState 不触发 hashchange，避免重渲染循环。
+function syncCompendiumHash() {
+  if (state.compendiumPage !== "detail") return;
+  const query = state.compendiumSearch.trim();
+  const next = query
+    ? `#compendium/${state.compendiumTab}?q=${encodeURIComponent(query)}`
+    : `#compendium/${state.compendiumTab}`;
+  if (window.location.hash !== next) {
+    window.history.replaceState(null, "", next);
+  }
 }
 
 function parseCompendiumHash(hash) {
@@ -947,7 +962,6 @@ function parseCompendiumHash(hash) {
 }
 
 function syncCompendiumRoute() {
-  const previousPage = state.compendiumPage;
   const previousTab = state.compendiumTab;
   let tabId;
   let search;
@@ -969,7 +983,8 @@ function syncCompendiumRoute() {
       state.compendiumSearchDraft = search;
       const searchInput = $("#compendium-search");
       if (searchInput) searchInput.value = search;
-    } else if (previousPage !== "detail" || previousTab !== tabId) {
+    } else {
+      // URL 是搜索词的唯一事实源：URL 无 q 时清空内存搜索词（含 localStorage 草稿恢复的值）
       clearCompendiumSearchState();
     }
   } else if (window.location.hash === "#compendium") {
@@ -991,6 +1006,7 @@ function syncAppRoute() {
   renderPageShell();
   renderActivePageContent();
   renderScreenshotParseOutput();
+  scheduleDraftSave();
 }
 
 function renderCompendiumOverview(compendium) {
@@ -1431,6 +1447,7 @@ function renderStrategyGuide() {
 
     </section>
   `;
+  scheduleDraftSave();
 }
 
 function breakdownRows(result) {
@@ -1618,6 +1635,7 @@ function renderResults() {
       <span class="sim-sticky-item ${scenarioDelta >= 0 ? "pos" : "neg"}">场景 ${sign(scenarioDelta)}${formatNumber(scenarioDeltaPercent)}%</span>
     `;
   }
+  scheduleDraftSave();
 }
 
 function renderScreenshotParseOutput() {
@@ -2285,6 +2303,8 @@ function bindControls() {
     if (event.target.closest("#compendium-clear-search")) {
       clearCompendiumSearchState();
       renderCompendium();
+      syncCompendiumHash();
+      scheduleDraftSave();
       return;
     }
 
@@ -2302,6 +2322,7 @@ function bindControls() {
       state.compendiumUnlockFilter = "all";
       state.compendiumVisibleCount = 24;
       renderCompendium();
+      scheduleDraftSave();
     }
   });
 
@@ -2328,6 +2349,7 @@ function bindControls() {
       state.compendiumVisibleCount = 24;
       renderCompendium();
     }
+    scheduleDraftSave();
   });
 
   $("#compendium-search").addEventListener("input", (event) => {
@@ -2484,7 +2506,9 @@ function bindControls() {
       pushUndo();
       clearDraft();
       resetStateToDefaults();
-      window.location.hash = "#simulator";
+      // 用 replaceState 而非 hash 赋值：赋值会异步触发 hashchange → syncAppRoute
+      // 重新排入防抖保存，导致「清除」后存储又被写入默认草稿。
+      window.history.replaceState(null, "", "#simulator");
       syncAppRoute();
       render();
       // 取消 render 排入的防抖保存，让「清除」后存储真正为空。
@@ -2772,6 +2796,8 @@ function restoreInitialState(hashWins = false) {
     // URL 明确指示页面时：页面跟随 URL，草稿只提供数值
     state.activePage = routePageFromHash(window.location.hash);
     if (!pageIds.includes(state.activePage)) state.activePage = "compendium";
+    // URL 的图鉴 tab/搜索词优先于本地草稿（上面的 applyDraft 可能已覆盖它们）
+    if (state.activePage === "compendium") syncCompendiumRoute();
   } else if (state.activePage !== "guide") {
     // 首次打开无 hash：把 hash 同步为草稿所在页面
     window.history.replaceState(null, "", `#${state.activePage}`);

@@ -227,6 +227,12 @@ if (info) {
   check(value === "150", "键盘输入后数值保留", `value=${value}`);
   const liveAfter = await page.evaluate(() => document.getElementById("calc-live-status")?.textContent || "");
   check(liveBefore === liveAfter, "连续输入不触发 live region 重复播报");
+  // 吸底摘要为连续更新展示区，不应是 live region（离散播报由隐藏的 calc-live-status 负责）
+  const stickyLive = await page.evaluate(() => {
+    const el = document.getElementById("sim-sticky-summary");
+    return el ? el.getAttribute("aria-live") : null;
+  });
+  check(stickyLive === null, "#sim-sticky-summary 不是 live region", `aria-live=${stickyLive}`);
 }
 
 // OCR：文件选择与解析按钮可通过键盘到达
