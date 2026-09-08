@@ -1,11 +1,17 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
+import { pathToFileURL } from "node:url";
 import {
   getUncompressedOptimizedMessage,
   parseOptimizedTranslation,
 } from "./optimized-translation.mjs";
 import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import {
+  EXTRACTION_SCHEMA_VERSION,
+  validateLocalization,
+} from "./validate-extraction.mjs";
 
 const defaultInstallDir = join(
   homedir(),
@@ -16,16 +22,6 @@ const installDir = process.env.BROTATO_INSTALL_DIR || defaultInstallDir;
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
 const outputPath = process.env.BROTATO_LOCALIZATION_OUTPUT || "data/official-localization.json";
 
-const packageInputs = [
-  {
-    id: "base",
-    path: join(installDir, "Brotato.app/Contents/Resources/Brotato.pck"),
-  },
-  {
-    id: "abyssalTerrors",
-    path: join(installDir, "BrotatoAbyssalTerrors.pck"),
-  },
-];
 
 const ENGLISH_NAME_OVERRIDES = {
   ITEM_ESTYS_COUCH: "Esty’s Couch",
@@ -264,94 +260,173 @@ function displayNameFromKey(nameKey) {
   return words.join(" ");
 }
 
-const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
-const loadedPackages = packageInputs
-  .filter((input) => existsSync(input.path))
-  .map((input) => ({ ...input, ...readPck(input.path) }));
+export function extractLocalization({ installDir: dir, catalog, partial = false } = {}) {
+  const inputs = [
+    { id: "base", path: join(dir, "Brotato.app/Contents/Resources/Brotato.pck") },
+    { id: "abyssalTerrors", path: join(dir, "BrotatoAbyssalTerrors.pck") },
+  ];
+  const loadedPackages = inputs
+    .filter((input) => existsSync(input.path))
+    .map((input) => ({ ...input, ...readPck(input.path) }));
+  const missingPackages = inputs
+    .filter((input) => !loadedPackages.some((pkg) => pkg.id === input.id))
+    .map((input) => input.id);
 
-if (!loadedPackages.length) {
-  console.error(`No Brotato packages found under: ${installDir}`);
-  process.exit(1);
+  if (!loadedPackages.length) {
+    return {
+      localization: null,
+      error: `No Brotato packages found under: ${dir}`,
+      missingPackages,
+    };
+  }
+  if (missingPackages.includes("base") && !partial) {
+    const baseInput = inputs.find((input) => input.id === "base");
+    return {
+      localization: null,
+      error: `缺少必需的 base 包：${baseInput.path}（使用 --partial 可继续）`,
+      missingPackages,
+    };
+  }
+
+  const keyedTranslations = new Map(
+    loadedPackages.map((sourcePackage) => [
+      sourcePackage.id,
+      {
+        en: parseKeyedTranslation(sourcePackage, "en"),
+        zh: parseKeyedTranslation(sourcePackage, "zh"),
+      },
+    ]),
+  );
+  const entries = {};
+
+  catalogKeys(catalog).forEach((entry) => {
+    const directName = (locale) => {
+      for (const sourcePackage of entry.sourcePackages) {
+        const translation = keyedTranslations.get(sourcePackage)?.[locale];
+        const value = getUncompressedOptimizedMessage(translation, entry.nameKey);
+        if (value) return value;
+      }
+      return null;
+    };
+    const directEnName = directName("en");
+    const directCnName = directName("zh");
+    const enName = directEnName ?? displayNameFromKey(entry.nameKey);
+    const manualCnName = CHINESE_NAME_OVERRIDES[entry.nameKey];
+    const cnName = directCnName ?? manualCnName ?? null;
+
+    entries[entry.nameKey] = {
+      kind: entry.kind,
+      enName,
+      cnName,
+      source: directCnName
+        ? "translation-key"
+        : manualCnName
+          ? "manual-override"
+          : "missing",
+      sourcePackages: entry.sourcePackages,
+    };
+  });
+
+  const allEntries = Object.values(entries);
+  const missingZh = allEntries
+    .filter((entry) => !entry.cnName)
+    .map((entry) => entry.nameKey);
+
+  if (missingZh.length && !partial) {
+    return {
+      localization: null,
+      error: `${missingZh.length} 条记录缺少关键翻译（简中名）：${missingZh.slice(0, 8).join(", ")}${missingZh.length > 8 ? "…" : ""}（使用 --partial 可继续）`,
+      missingZh,
+      missingPackages,
+    };
+  }
+
+  const summary = {
+    total: allEntries.length,
+    localized: allEntries.filter((entry) => entry.cnName).length,
+    missing: allEntries.filter((entry) => !entry.cnName).length,
+    byKind: {
+      weapon: {
+        total: allEntries.filter((entry) => entry.kind === "weapon").length,
+        localized: allEntries.filter((entry) => entry.kind === "weapon" && entry.cnName).length,
+      },
+      item: {
+        total: allEntries.filter((entry) => entry.kind === "item").length,
+        localized: allEntries.filter((entry) => entry.kind === "item" && entry.cnName).length,
+      },
+      character: {
+        total: allEntries.filter((entry) => entry.kind === "character").length,
+        localized: allEntries.filter((entry) => entry.kind === "character" && entry.cnName).length,
+      },
+    },
+    bySource: allEntries.reduce((counts, entry) => {
+      counts[entry.source] = (counts[entry.source] ?? 0) + 1;
+      return counts;
+    }, {}),
+  };
+
+  const localization = {
+    schemaVersion: EXTRACTION_SCHEMA_VERSION,
+    sourceMetadata: buildSourceMetadata(dir, inputs),
+    packages: loadedPackages.map((sourcePackage) => ({
+      id: sourcePackage.id,
+      file: basename(sourcePackage.path),
+    })),
+    summary,
+    entries,
+  };
+
+  return { localization, error: null, missingZh, missingPackages };
 }
 
-const keyedTranslations = new Map(
-  loadedPackages.map((sourcePackage) => [
-    sourcePackage.id,
-    {
-      en: parseKeyedTranslation(sourcePackage, "en"),
-      zh: parseKeyedTranslation(sourcePackage, "zh"),
-    },
-  ]),
-);
-const entries = {};
+function runCli() {
+  const args = process.argv.slice(2);
+  const write = args.includes("--write");
+  const partial = args.includes("--partial");
 
-catalogKeys(catalog).forEach((entry) => {
-  const directName = (locale) => {
-    for (const sourcePackage of entry.sourcePackages) {
-      const translation = keyedTranslations.get(sourcePackage)?.[locale];
-      const value = getUncompressedOptimizedMessage(translation, entry.nameKey);
-      if (value) return value;
-    }
-    return null;
-  };
-  const directEnName = directName("en");
-  const directCnName = directName("zh");
-  const enName = directEnName ?? displayNameFromKey(entry.nameKey);
-  const manualCnName = CHINESE_NAME_OVERRIDES[entry.nameKey];
-  const cnName = directCnName ?? manualCnName ?? null;
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const result = extractLocalization({ installDir, catalog, partial });
+  if (result.error) {
+    console.error(`抽取失败：${result.error}`);
+    process.exit(1);
+  }
 
-  entries[entry.nameKey] = {
-    kind: entry.kind,
-    enName,
-    cnName,
-    source: directCnName
-      ? "translation-key"
-      : manualCnName
-        ? "manual-override"
-        : "missing",
-    sourcePackages: entry.sourcePackages,
-  };
-});
+  if (!write) {
+    console.log(JSON.stringify(result.localization.summary, null, 2));
+    console.log("\nRun with --write to generate data/official-localization.json");
+    return;
+  }
 
-const allEntries = Object.values(entries);
-const summary = {
-  total: allEntries.length,
-  localized: allEntries.filter((entry) => entry.cnName).length,
-  missing: allEntries.filter((entry) => !entry.cnName).length,
-  byKind: {
-    weapon: {
-      total: allEntries.filter((entry) => entry.kind === "weapon").length,
-      localized: allEntries.filter((entry) => entry.kind === "weapon" && entry.cnName).length,
-    },
-    item: {
-      total: allEntries.filter((entry) => entry.kind === "item").length,
-      localized: allEntries.filter((entry) => entry.kind === "item" && entry.cnName).length,
-    },
-    character: {
-      total: allEntries.filter((entry) => entry.kind === "character").length,
-      localized: allEntries.filter((entry) => entry.kind === "character" && entry.cnName).length,
-    },
-  },
-  bySource: allEntries.reduce((counts, entry) => {
-    counts[entry.source] = (counts[entry.source] ?? 0) + 1;
-    return counts;
-  }, {}),
-};
+  // 校验：catalog 的每个 nameKey 都有本地化条目（--partial 时不强制简中名）
+  const errors = validateLocalization(result.localization, catalog, {
+    requireCn: !partial,
+  });
+  if (errors.length) {
+    errors.forEach((error) => console.error(`校验失败：${error}`));
+    process.exit(1);
+  }
 
-const output = {
-  sourceMetadata: buildSourceMetadata(installDir, packageInputs),
-  packages: loadedPackages.map((sourcePackage) => ({
-    id: sourcePackage.id,
-    file: basename(sourcePackage.path),
-  })),
-  summary,
-  entries,
-};
+  const staging = makeStagingDir(dirname(outputPath), "localization");
+  try {
+    const stagedPath = join(staging, basename(outputPath));
+    atomicWriteFile(stagedPath, `${JSON.stringify(result.localization, null, 2)}\n`);
+    atomicWriteFile(outputPath, readFileSync(stagedPath));
+  } finally {
+    removeStaging(staging);
+  }
+  console.log(
+    `Wrote ${result.localization.summary.localized}/${result.localization.summary.total} localized names to ${outputPath}`,
+  );
+}
 
-if (process.argv.includes("--write")) {
-  writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
-  console.log(`Wrote ${summary.localized}/${summary.total} localized names to ${outputPath}`);
-} else {
-  console.log(JSON.stringify(summary, null, 2));
-  console.log("\nRun with --write to generate data/official-localization.json");
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`Localization extraction failed: ${error.message}`);
+    process.exit(1);
+  }
 }

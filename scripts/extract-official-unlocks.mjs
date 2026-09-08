@@ -1,11 +1,14 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
+import { pathToFileURL } from "node:url";
 import {
   getUncompressedOptimizedMessage,
   parseOptimizedTranslation,
 } from "./optimized-translation.mjs";
 import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import { EXTRACTION_SCHEMA_VERSION, validateUnlocks } from "./validate-extraction.mjs";
 
 const defaultInstallDir = join(
   homedir(),
@@ -13,9 +16,8 @@ const defaultInstallDir = join(
 );
 
 const installDir = process.env.BROTATO_INSTALL_DIR || defaultInstallDir;
+const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
 const outputPath = process.env.BROTATO_UNLOCKS_OUTPUT || "data/official-unlocks.json";
-const basePackagePath = join(installDir, "Brotato.app/Contents/Resources/Brotato.pck");
-const dlcPackagePath = join(installDir, "BrotatoAbyssalTerrors.pck");
 const pendingTextReason =
   "已定位静态 challenge 奖励和翻译 key，但当前未能从 PHashTranslation 可靠读取简中描述；保留待人工核验或后续解码。";
 
@@ -348,56 +350,106 @@ function extractCharacterUnlocks(
     .sort((left, right) => left.characterId.localeCompare(right.characterId));
 }
 
-if (!existsSync(basePackagePath)) {
-  console.error(`Missing Brotato base package: ${basePackagePath}`);
-  process.exit(1);
+export function extractUnlocks({ installDir: dir } = {}) {
+  const basePath = join(dir, "Brotato.app/Contents/Resources/Brotato.pck");
+  const dlcPath = join(dir, "BrotatoAbyssalTerrors.pck");
+
+  // base 包是必需的：缺少时正式抽取失败
+  if (!existsSync(basePath)) {
+    return {
+      unlocks: null,
+      error: `Missing Brotato base package: ${basePath}`,
+      missingPackages: ["base"],
+    };
+  }
+
+  const baseFiles = readPck(basePath);
+  const packages = [
+    {
+      id: "base",
+      file: basename(basePath),
+      records: extractCharacterUnlocks(baseFiles, "base", challengeLocalizations(baseFiles)),
+    },
+  ];
+
+  if (existsSync(dlcPath)) {
+    const dlcFiles = readPck(dlcPath);
+    packages.push({
+      id: "abyssalTerrors",
+      file: basename(dlcPath),
+      records: extractCharacterUnlocks(dlcFiles, "abyssalTerrors"),
+    });
+  }
+
+  const records = packages.flatMap((sourcePackage) => sourcePackage.records);
+  const unlocks = {
+    schemaVersion: EXTRACTION_SCHEMA_VERSION,
+    sourceMetadata: buildSourceMetadata(dir, [
+      { id: "base", path: basePath },
+      { id: "abyssalTerrors", path: dlcPath },
+    ]),
+    generatedFrom: packages.map(({ id, file }) => ({ id, file })),
+    note:
+      "Static install-package data only. This does not read save files and is not affected by local unlock progress.",
+    summary: {
+      total: records.length,
+      verifiedStaticText: records.filter((record) => record.extractionStatus === "verified-static-text").length,
+      pendingText: records.filter((record) => record.extractionStatus === "pending-text").length,
+      pendingBySourcePackage: records
+        .filter((record) => record.extractionStatus === "pending-text")
+        .reduce((counts, record) => {
+          counts[record.sourcePackage] = (counts[record.sourcePackage] ?? 0) + 1;
+          return counts;
+        }, {}),
+    },
+    records,
+  };
+
+  return { unlocks, error: null, missingPackages: [] };
 }
 
-const baseFiles = readPck(basePackagePath);
-const packages = [
-  {
-    id: "base",
-    file: basename(basePackagePath),
-    records: extractCharacterUnlocks(baseFiles, "base", challengeLocalizations(baseFiles)),
-  },
-];
+function runCli() {
+  const write = process.argv.includes("--write");
 
-if (existsSync(dlcPackagePath)) {
-  const dlcFiles = readPck(dlcPackagePath);
-  packages.push({
-    id: "abyssalTerrors",
-    file: basename(dlcPackagePath),
-    records: extractCharacterUnlocks(dlcFiles, "abyssalTerrors"),
-  });
+  const result = extractUnlocks({ installDir });
+  if (result.error) {
+    console.error(`抽取失败：${result.error}`);
+    process.exit(1);
+  }
+
+  if (!write) {
+    console.log(JSON.stringify(result.unlocks.summary, null, 2));
+    console.log("\nRun with --write to generate data/official-unlocks.json");
+    return;
+  }
+
+  // 校验：characterId 必须能在当前 catalog 中找到
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const errors = validateUnlocks(result.unlocks, catalog);
+  if (errors.length) {
+    errors.forEach((error) => console.error(`校验失败：${error}`));
+    process.exit(1);
+  }
+
+  const staging = makeStagingDir(dirname(outputPath), "unlocks");
+  try {
+    const stagedPath = join(staging, basename(outputPath));
+    atomicWriteFile(stagedPath, `${JSON.stringify(result.unlocks, null, 2)}\n`);
+    atomicWriteFile(outputPath, readFileSync(stagedPath));
+  } finally {
+    removeStaging(staging);
+  }
+  console.log(`Wrote ${result.unlocks.summary.total} unlock records to ${outputPath}`);
 }
 
-const records = packages.flatMap((sourcePackage) => sourcePackage.records);
-const output = {
-  sourceMetadata: buildSourceMetadata(installDir, [
-    { id: "base", path: basePackagePath },
-    { id: "abyssalTerrors", path: dlcPackagePath },
-  ]),
-  generatedFrom: packages.map(({ id, file }) => ({ id, file })),
-  note:
-    "Static install-package data only. This does not read save files and is not affected by local unlock progress.",
-  summary: {
-    total: records.length,
-    verifiedStaticText: records.filter((record) => record.extractionStatus === "verified-static-text").length,
-    pendingText: records.filter((record) => record.extractionStatus === "pending-text").length,
-    pendingBySourcePackage: records
-      .filter((record) => record.extractionStatus === "pending-text")
-      .reduce((counts, record) => {
-        counts[record.sourcePackage] = (counts[record.sourcePackage] ?? 0) + 1;
-        return counts;
-      }, {}),
-  },
-  records,
-};
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
-if (process.argv.includes("--write")) {
-  writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
-  console.log(`Wrote ${records.length} unlock records to ${outputPath}`);
-} else {
-  console.log(JSON.stringify(output.summary, null, 2));
-  console.log("\nRun with --write to generate data/official-unlocks.json");
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`Unlock extraction failed: ${error.message}`);
+    process.exit(1);
+  }
 }

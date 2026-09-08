@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
+import { pathToFileURL } from "node:url";
+import { atomicSwapDirectory, atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import { readImageAllowlist, validateCatalog } from "./validate-extraction.mjs";
 
 const defaultInstallDir = join(
   homedir(),
@@ -10,16 +13,6 @@ const defaultInstallDir = join(
 
 const installDir = process.env.BROTATO_INSTALL_DIR || defaultInstallDir;
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
-const packageInputs = [
-  {
-    id: "base",
-    path: join(installDir, "Brotato.app/Contents/Resources/Brotato.pck"),
-  },
-  {
-    id: "abyssalTerrors",
-    path: join(installDir, "BrotatoAbyssalTerrors.pck"),
-  },
-];
 
 function readPackageResources(path) {
   if (!existsSync(path)) return null;
@@ -87,48 +80,139 @@ function extractImportedTexture(resources, iconResourcePath) {
   return null;
 }
 
-const packages = new Map(
-  packageInputs
-    .map((input) => [input.id, readPackageResources(input.path)])
-    .filter(([, resources]) => resources),
-);
+export function extractAssets({ installDir: dir, catalog, partial = false, assetsRoot = null } = {}) {
+  const inputs = [
+    { id: "base", path: join(dir, "Brotato.app/Contents/Resources/Brotato.pck") },
+    { id: "abyssalTerrors", path: join(dir, "BrotatoAbyssalTerrors.pck") },
+  ];
+  const packages = new Map(
+    inputs
+      .map((input) => [input.id, readPackageResources(input.path)])
+      .filter(([, resources]) => resources),
+  );
+  const missingPackages = inputs
+    .filter((input) => !packages.has(input.id))
+    .map((input) => input.id);
 
-if (!packages.size) {
-  console.error(`No Brotato packages found under: ${installDir}`);
-  process.exit(1);
-}
-
-const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
-let exported = 0;
-let missing = 0;
-
-catalog.records = catalog.records.map((record) => {
-  if (!record.iconResourcePath || !record.expectedImageAssetPath) return record;
-
-  const resources = packages.get(record.sourcePackage);
-  const extracted = resources
-    ? extractImportedTexture(resources, record.iconResourcePath)
-    : null;
-
-  if (!extracted) {
-    missing += 1;
+  if (!packages.size) {
     return {
-      ...record,
-      imageAssetPath: null,
+      catalog: null,
+      error: `No Brotato packages found under: ${dir}`,
+      missingPackages,
+    };
+  }
+  if (missingPackages.includes("base") && !partial) {
+    const baseInput = inputs.find((input) => input.id === "base");
+    return {
+      catalog: null,
+      error: `缺少必需的 base 包：${baseInput.path}（使用 --partial 可仅用 DLC 抽取）`,
+      missingPackages,
     };
   }
 
-  const assetPath = record.expectedImageAssetPath.replace(/\.[^.]+$/, `.${extracted.extension}`);
-  mkdirSync(dirname(assetPath), { recursive: true });
-  writeFileSync(assetPath, extracted.bytes);
-  exported += 1;
+  let exported = 0;
+  let missing = 0;
+  const missingRecords = [];
+
+  const records = catalog.records.map((record) => {
+    if (!record.iconResourcePath || !record.expectedImageAssetPath) return record;
+
+    const resources = packages.get(record.sourcePackage);
+    const extracted = resources
+      ? extractImportedTexture(resources, record.iconResourcePath)
+      : null;
+
+    if (!extracted) {
+      missing += 1;
+      missingRecords.push(record.id);
+      return {
+        ...record,
+        imageAssetPath: null,
+      };
+    }
+
+    const assetPath = record.expectedImageAssetPath.replace(/\.[^.]+$/, `.${extracted.extension}`);
+    // assetsRoot：暂存根目录（对应仓库 data/）；为 null 时直接写 cwd 相对路径
+    const target = assetsRoot
+      ? join(assetsRoot, assetPath.replace(/^data\//, ""))
+      : assetPath;
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, extracted.bytes);
+    exported += 1;
+
+    return {
+      ...record,
+      expectedImageAssetPath: assetPath,
+      imageAssetPath: assetPath,
+    };
+  });
 
   return {
-    ...record,
-    expectedImageAssetPath: assetPath,
-    imageAssetPath: assetPath,
+    catalog: { ...catalog, records },
+    exported,
+    missing,
+    missingRecords,
+    error: null,
+    missingPackages,
   };
-});
+}
 
-writeFileSync(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`);
-console.log(`Exported ${exported} image assets; ${missing} icons could not be extracted.`);
+function runCli() {
+  const args = process.argv.slice(2);
+  const write = args.includes("--write");
+  const partial = args.includes("--partial");
+
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const dataDir = dirname(catalogPath);
+  const staging = makeStagingDir(dataDir, "assets");
+  try {
+    const result = extractAssets({ installDir, catalog, partial, assetsRoot: staging });
+    if (result.error) {
+      console.error(`抽取失败：${result.error}`);
+      process.exit(1);
+    }
+
+    if (!write) {
+      console.log(
+        `Exported ${result.exported} image assets; ${result.missing} icons could not be extracted.（dry run，图片在暂存目录）`,
+      );
+      return;
+    }
+
+    // 校验：有图标的记录必须导出成功或在 allowlist 中
+    const allowlist = readImageAllowlist(join(dataDir, "image-missing-allowlist.json"));
+    const errors = validateCatalog(result.catalog, {
+      allowlist: allowlist.allowlist,
+      assetsDir: staging,
+      requireImages: true,
+    });
+    if (errors.length) {
+      errors.forEach((error) => console.error(`校验失败：${error}`));
+      process.exit(1);
+    }
+
+    // 原子替换：assets 目录整体换入 + catalog JSON 原子写入
+    const finalAssetsDir = join(dataDir, "assets");
+    if (existsSync(join(staging, "assets"))) {
+      atomicSwapDirectory(finalAssetsDir, join(staging, "assets"));
+    }
+    atomicWriteFile(catalogPath, `${JSON.stringify(result.catalog, null, 2)}\n`);
+    console.log(
+      `Exported ${result.exported} image assets; ${result.missing} icons could not be extracted.`,
+    );
+  } finally {
+    removeStaging(staging);
+  }
+}
+
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`Asset extraction failed: ${error.message}`);
+    process.exit(1);
+  }
+}

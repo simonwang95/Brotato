@@ -1,9 +1,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { formatEffectDetail } from "../src/compendium.js";
+import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import {
+  EXTRACTION_SCHEMA_VERSION,
+  validateEffectDecoding,
+} from "./validate-extraction.mjs";
 
 const catalogPath = process.env.BROTATO_CATALOG_PATH || "data/official-catalog.json";
 const outputPath = process.env.BROTATO_EFFECT_DECODING_OUTPUT || "data/official-effect-decoding.json";
-const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 const pendingDisplayPattern = /待解码|未知/;
 
 function petHasStaticDamageParameters(effect) {
@@ -152,71 +158,114 @@ const groups = [
   },
 ];
 
-const records = [];
-for (const catalogRecord of catalog.records ?? []) {
-  for (const effect of catalogRecord.effects ?? []) {
-    const displayText = formatEffectDetail(effect);
-    const hasPendingDisplay = pendingDisplayPattern.test(displayText);
-    const matchedGroup = groups.find(({ matches }) => matches(effect));
-    if (!matchedGroup && !hasPendingDisplay) continue;
-    const group = matchedGroup ?? {
-      id: "unclassified-runtime-effect",
-      status: "pending-runtime-decode",
-      impactScope:
-        "图鉴仍明确标注待解码的官方特殊效果；已记录静态入口，但具体运行时参数尚未可靠分类。",
-    };
-    records.push({
-      group: group.id,
-      status: groupValue(group, "status", effect),
-      impactScope: groupValue(group, "impactScope", effect),
-      kind: catalogRecord.kind,
-      nameKey: catalogRecord.nameKey,
-      recordId: catalogRecord.id,
-      resourcePath: effect.path,
-      effectKey: effect.key || effect.textKey || "unkeyed-effect",
-      textKey: effect.textKey || null,
-      scriptPath: effect.scriptPath || null,
-      value: effect.value,
-      chance: effect.chance,
-      customKey: effect.customKey || null,
-      customArgs: effect.customArgs,
-      displayText,
-      hasPendingDisplay,
-      effectParameters: effect.effectParameters ?? {},
-      relatedResources: effect.relatedResources ?? {},
-      subEffects: effect.subEffects ?? [],
-    });
+export function reportEffectDecoding({ catalog, catalogPath: from } = {}) {
+  const records = [];
+  for (const catalogRecord of catalog.records ?? []) {
+    for (const effect of catalogRecord.effects ?? []) {
+      const displayText = formatEffectDetail(effect);
+      const hasPendingDisplay = pendingDisplayPattern.test(displayText);
+      const matchedGroup = groups.find(({ matches }) => matches(effect));
+      if (!matchedGroup && !hasPendingDisplay) continue;
+      const group = matchedGroup ?? {
+        id: "unclassified-runtime-effect",
+        status: "pending-runtime-decode",
+        impactScope:
+          "图鉴仍明确标注待解码的官方特殊效果；已记录静态入口，但具体运行时参数尚未可靠分类。",
+      };
+      records.push({
+        group: group.id,
+        status: groupValue(group, "status", effect),
+        impactScope: groupValue(group, "impactScope", effect),
+        kind: catalogRecord.kind,
+        nameKey: catalogRecord.nameKey,
+        recordId: catalogRecord.id,
+        resourcePath: effect.path,
+        effectKey: effect.key || effect.textKey || "unkeyed-effect",
+        textKey: effect.textKey || null,
+        scriptPath: effect.scriptPath || null,
+        value: effect.value,
+        chance: effect.chance,
+        customKey: effect.customKey || null,
+        customArgs: effect.customArgs,
+        displayText,
+        hasPendingDisplay,
+        effectParameters: effect.effectParameters ?? {},
+        relatedResources: effect.relatedResources ?? {},
+        subEffects: effect.subEffects ?? [],
+      });
+    }
   }
+  records.sort((left, right) =>
+    `${left.group}:${left.kind}:${left.nameKey}:${left.resourcePath}`.localeCompare(
+      `${right.group}:${right.kind}:${right.nameKey}:${right.resourcePath}`,
+    ),
+  );
+
+  const summary = records.reduce(
+    (result, record) => {
+      result.total += 1;
+      result.byGroup[record.group] = (result.byGroup[record.group] ?? 0) + 1;
+      result.byStatus[record.status] = (result.byStatus[record.status] ?? 0) + 1;
+      return result;
+    },
+    { total: 0, byGroup: {}, byStatus: {} },
+  );
+
+  const effects = {
+    schemaVersion: EXTRACTION_SCHEMA_VERSION,
+    generatedFrom: from,
+    sourceMetadata: catalog.sourceMetadata ?? null,
+    note:
+      "这是官方静态效果解码边界清单。所有图鉴中仍显示待解码/未知的效果都必须进入清单；decoded-static-parameters 仅表示可用的主资源/SubResource 参数已读取，partial 或 pending 项不能直接当作精确 DPS。",
+    summary,
+    records,
+  };
+
+  return { effects, error: null };
 }
-records.sort((left, right) =>
-  `${left.group}:${left.kind}:${left.nameKey}:${left.resourcePath}`.localeCompare(
-    `${right.group}:${right.kind}:${right.nameKey}:${right.resourcePath}`,
-  ),
-);
 
-const summary = records.reduce(
-  (result, record) => {
-    result.total += 1;
-    result.byGroup[record.group] = (result.byGroup[record.group] ?? 0) + 1;
-    result.byStatus[record.status] = (result.byStatus[record.status] ?? 0) + 1;
-    return result;
-  },
-  { total: 0, byGroup: {}, byStatus: {} },
-);
+function runCli() {
+  const write = process.argv.includes("--write");
 
-const output = {
-  generatedFrom: catalogPath,
-  sourceMetadata: catalog.sourceMetadata ?? null,
-  note:
-    "这是官方静态效果解码边界清单。所有图鉴中仍显示待解码/未知的效果都必须进入清单；decoded-static-parameters 仅表示可用的主资源/SubResource 参数已读取，partial 或 pending 项不能直接当作精确 DPS。",
-  summary,
-  records,
-};
+  const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const result = reportEffectDecoding({ catalog, catalogPath });
+  if (result.error) {
+    console.error(`抽取失败：${result.error}`);
+    process.exit(1);
+  }
 
-if (process.argv.includes("--write")) {
-  writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
-  console.log(`Wrote ${records.length} effect decoding records to ${outputPath}`);
-} else {
-  console.log(JSON.stringify(summary, null, 2));
-  console.log("\nRun with --write to generate the effect decoding manifest.");
+  if (!write) {
+    console.log(JSON.stringify(result.effects.summary, null, 2));
+    console.log("\nRun with --write to generate the effect decoding manifest.");
+    return;
+  }
+
+  // 校验：recordId 必须能在 catalog 中找到
+  const errors = validateEffectDecoding(result.effects, catalog);
+  if (errors.length) {
+    errors.forEach((error) => console.error(`校验失败：${error}`));
+    process.exit(1);
+  }
+
+  const staging = makeStagingDir(dirname(outputPath), "effect-decoding");
+  try {
+    const stagedPath = join(staging, basename(outputPath));
+    atomicWriteFile(stagedPath, `${JSON.stringify(result.effects, null, 2)}\n`);
+    atomicWriteFile(outputPath, readFileSync(stagedPath));
+  } finally {
+    removeStaging(staging);
+  }
+  console.log(`Wrote ${result.effects.records.length} effect decoding records to ${outputPath}`);
+}
+
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`Effect decoding report failed: ${error.message}`);
+    process.exit(1);
+  }
 }

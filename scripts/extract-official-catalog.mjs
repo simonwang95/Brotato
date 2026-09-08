@@ -1,8 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
+import { pathToFileURL } from "node:url";
 import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import {
+  EXTRACTION_SCHEMA_VERSION,
+  readImageAllowlist,
+  validateCatalog,
+} from "./validate-extraction.mjs";
 
 const defaultInstallDir = join(
   homedir(),
@@ -467,54 +474,120 @@ function summarize(records) {
   };
 }
 
-const loadedPackages = [];
-const records = [];
-const sets = [];
+export function extractCatalog({ installDir: dir, partial = false } = {}) {
+  const inputs = [
+    { id: "base", path: join(dir, "Brotato.app/Contents/Resources/Brotato.pck") },
+    { id: "abyssalTerrors", path: join(dir, "BrotatoAbyssalTerrors.pck") },
+  ];
+  const loadedPackages = [];
+  const missingPackages = [];
+  const records = [];
+  const sets = [];
 
-packageInputs.forEach((input) => {
-  const pkg = readPackage(input.path);
-  if (!pkg) return;
-  loadedPackages.push(input);
-  records.push(...parsePackage(pkg, input.id));
-  sets.push(...parseSets(pkg, input.id));
-});
+  inputs.forEach((input) => {
+    const pkg = readPackage(input.path);
+    if (!pkg) {
+      missingPackages.push(input.id);
+      return;
+    }
+    loadedPackages.push(input);
+    records.push(...parsePackage(pkg, input.id));
+    sets.push(...parseSets(pkg, input.id));
+  });
 
-if (!loadedPackages.length) {
-  console.error(`No Brotato packages found under: ${installDir}`);
-  process.exit(1);
+  if (!loadedPackages.length) {
+    return {
+      catalog: null,
+      error: `No Brotato packages found under: ${dir}`,
+      missingPackages,
+      loadedPackages,
+    };
+  }
+  if (missingPackages.includes("base") && !partial) {
+    const baseInput = inputs.find((input) => input.id === "base");
+    return {
+      catalog: null,
+      error: `缺少必需的 base 包：${baseInput.path}（使用 --partial 可仅用 DLC 抽取）`,
+      missingPackages,
+      loadedPackages,
+    };
+  }
+
+  records.sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`));
+  sets.sort((a, b) => a.setId.localeCompare(b.setId));
+
+  const catalog = {
+    schemaVersion: EXTRACTION_SCHEMA_VERSION,
+    sourceMetadata: buildSourceMetadata(dir, inputs),
+    packages: loadedPackages.map((sourcePackage) => ({
+      id: sourcePackage.id,
+      file: basename(sourcePackage.path),
+    })),
+    summary: { ...summarize(records), sets: sets.length },
+    records,
+    sets,
+  };
+  return { catalog, error: null, missingPackages, loadedPackages };
 }
 
-records.sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`));
-sets.sort((a, b) => a.setId.localeCompare(b.setId));
+function runCli() {
+  const args = process.argv.slice(2);
+  const write = args.includes("--write");
+  const partial = args.includes("--partial");
 
-const sourceMetadata = buildSourceMetadata(installDir, packageInputs);
-const catalog = {
-  sourceMetadata,
-  packages: loadedPackages.map((sourcePackage) => ({
-    id: sourcePackage.id,
-    file: basename(sourcePackage.path),
-  })),
-  summary: { ...summarize(records), sets: sets.length },
-  records,
-  sets,
-};
+  const result = extractCatalog({ installDir, partial });
+  if (result.error) {
+    console.error(`抽取失败：${result.error}`);
+    process.exit(1);
+  }
 
-if (process.argv.includes("--write")) {
-  writeFileSync(outputPath, `${JSON.stringify(catalog, null, 2)}\n`);
-  console.log(`Wrote ${records.length} records and ${sets.length} sets to ${outputPath}`);
-} else {
-  console.log(JSON.stringify(catalog.summary, null, 2));
-  console.log("\nSample records:");
-  records.slice(0, 12).forEach((record) => {
-    console.log(
-      `- ${record.kind} ${record.id} ${record.nameKey} tier=${record.tier} value=${record.value} source=${record.sourcePackage}`,
-    );
-  });
-  console.log("\nSample sets:");
-  sets.slice(0, 6).forEach((set) => {
-    console.log(
-      `- set ${set.setId} ${set.nameKey} tiers=${set.bonuses.length} source=${set.sourcePackage}`,
-    );
-  });
-  console.log("\nRun with --write to generate data/official-catalog.json");
+  if (!write) {
+    console.log(JSON.stringify(result.catalog.summary, null, 2));
+    console.log("\nSample records:");
+    result.catalog.records.slice(0, 12).forEach((record) => {
+      console.log(
+        `- ${record.kind} ${record.id} ${record.nameKey} tier=${record.tier} value=${record.value} source=${record.sourcePackage}`,
+      );
+    });
+    console.log("\nSample sets:");
+    result.catalog.sets.slice(0, 6).forEach((set) => {
+      console.log(
+        `- set ${set.setId} ${set.nameKey} tiers=${set.bonuses.length} source=${set.sourcePackage}`,
+      );
+    });
+    console.log("\nRun with --write to generate data/official-catalog.json");
+    return;
+  }
+
+  // 暂存 → 校验 → 原子替换
+  const dataDir = dirname(outputPath);
+  const staging = makeStagingDir(dataDir, "catalog");
+  const stagedPath = join(staging, basename(outputPath));
+  try {
+    atomicWriteFile(stagedPath, `${JSON.stringify(result.catalog, null, 2)}\n`);
+    const allowlist = readImageAllowlist(join(dataDir, "image-missing-allowlist.json"));
+    const errors = validateCatalog(result.catalog, { allowlist: allowlist.allowlist });
+    if (errors.length) {
+      errors.forEach((error) => console.error(`校验失败：${error}`));
+      process.exit(1);
+    }
+    atomicWriteFile(outputPath, readFileSync(stagedPath));
+  } finally {
+    removeStaging(staging);
+  }
+  console.log(
+    `Wrote ${result.catalog.records.length} records and ${result.catalog.sets.length} sets to ${outputPath}`,
+  );
+}
+
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`Catalog extraction failed: ${error.message}`);
+    process.exit(1);
+  }
 }
