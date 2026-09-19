@@ -30,6 +30,7 @@
   - 总 DPS
 - 所有数字输入共用统一 Schema（默认值/单位/步长/上下界/整数约束）：越界输入行内报错、结果保持最近一次有效值并显示警示条。
 - 攻略/图鉴武器卡“带入模拟器”按官方目录参数一键映射并显示来源；移动端结果摘要吸底实时反馈；模拟器支持恢复默认。
+- 自动保存本地草稿；模拟器支持分享链接、清除数据，以及对载入示例、恢复默认、带入武器、OCR 填入等操作最多 20 步撤销。
 - 三个独立页面：
   - 角色攻略页，默认展示；选择角色时同步展示角色图标；首屏为核心候选 + 证据等级/评级图例。
   - 图鉴页，支持分类浏览、搜索、来源/阶级/解锁状态筛选，首批 24 张卡片 + “加载更多”；卡片详细属性与功能说明默认展开，可手动收起。
@@ -70,13 +71,16 @@ DPS = 单次期望伤害 × 每次攻击命中数 × 武器数量 / 攻击间隔
 
 ## 使用
 
-启动本地服务：
+环境要求：Node.js >=22，仓库 `.nvmrc` 固定为 24，CI 验证 Node 22/24。首次使用请在项目根目录安装依赖，再启动本地服务：
 
 ```bash
+npm ci
 npm run start
 ```
 
-然后访问 `http://localhost:5174`。
+然后访问 `http://localhost:5174`。使用 nvm 时，可先运行 `nvm use` 切换到仓库指定版本。
+
+页面会把有效输入和选择自动保存到当前浏览器的本地草稿。模拟器的“分享链接”可复制当前配置，打开时按“分享参数 → 本地草稿 → 默认值”的优先级恢复；显式页面路由仍以 URL 为准。“撤销”支持载入示例、恢复默认、清除数据、带入武器和 OCR 填入等离散操作，最多保留当前会话的 20 步，不记录每次逐字输入。“清除数据”会删除本地草稿并恢复默认状态。
 
 截图/照片解析使用 OpenAI 兼容视觉 API。本地开发默认启用，读取 `env.local`：
 
@@ -89,7 +93,7 @@ OCR_TIMEOUT_SECONDS="1200"
 USE_RESPONSE_FORMAT_JSON="false"
 ```
 
-`env.local` 是本机配置文件，不提交；仓库里保留 `env.local.example` 作为模板。LM Studio 对 `response_format` 支持不稳定，默认不要开启 JSON mode；如果换成明确支持 JSON mode 的 OpenAI 兼容服务，再把 `USE_RESPONSE_FORMAT_JSON` 设为 `true`。
+`env.local` 是本机配置文件，不提交；首次配置 OCR 时，可复制 `env.local.example` 为 `env.local`，填写模型服务参数后重启本地服务。LM Studio 对 `response_format` 支持不稳定，默认不要开启 JSON mode；如果换成明确支持 JSON mode 的 OpenAI 兼容服务，再把 `USE_RESPONSE_FORMAT_JSON` 设为 `true`。
 
 OCR 开关与保护参数（可选）：
 
@@ -116,38 +120,50 @@ UPSTASH_REDIS_REST_TOKEN="..."
 
 上传前客户端会先验证图片结构、边长和总像素数，再把横向截图（宽高比 >1.2，含 16:9、4:3、超宽屏）裁剪为右侧属性面板区域（右侧 40%）；竖版/方形图片视为已裁剪不再裁剪。之后自适应压缩为 JPEG（逐级降低分辨率与质量，data URL 上限 4MB），只发送处理后的图片。只支持 PNG/JPEG/WebP，单文件不超过 25MB、单条边长不超过 12000 像素、总像素不超过 2000 万。页面会展示当前模式（本地/线上代理）与隐私说明。
 
-截图解析目前只做右侧属性栏 OCR，输出属性名和数字，再由前端映射到角色面板。只看静态页面时仍可用（静态模式不含 OCR 接口）：
+截图解析目前只做右侧属性栏 OCR，输出属性名和数字，再由前端映射到角色面板。只看静态页面时也可使用下面的方式（需安装 Python 3，静态模式不含 OCR 接口）。`public/` 不纳入 Git，首次使用及源码更新后需先构建：
 
 ```bash
+npm run build
 npm run start:static
 ```
 
-运行公式测试：
+运行自动化测试（覆盖公式、推荐回归、数据校验、OCR/API、本地服务、状态保存和抽取原子性等）：
 
 ```bash
 npm test
+```
+
+仅运行推荐回归检查：
+
+```bash
 npm run verify:recommendations
 ```
 
 校验构建产物（产物非空、JSON 结构、图片引用、模块/fetch 路径、体积预算）：
 
 ```bash
+npm run build
 npm run verify:build
 ```
 
-运行浏览器烟测（Playwright，需先 `npm run build` 生成 `public/`）：
+运行浏览器烟测和可访问性检查（Playwright + axe-core）：首次使用先安装 Chromium，测试前需构建最新的 `public/`。测试脚本会自行启动临时服务：
 
 ```bash
+npx playwright install chromium
+npm run build
 npm run test:browser
+npm run test:a11y
 ```
 
 发布后健康检查（首页 / JS / JSON / WebP / 可选 API）：
 
 ```bash
-npm run health:check
+npm run health:check -- --base https://brotato-8dvv.vercel.app
 ```
 
-CI 门禁：`.github/workflows/ci.yml` 在每次推送/PR 上依次运行语法检查、`npm test`、portable 校验器、干净构建、构建产物校验和浏览器烟测，失败阻止合并。
+`--base` 为必填站点地址；检查本地构建时，先运行 `npm run build` 和 `npm run start:static`，再在另一终端将地址替换为 `http://127.0.0.1:5174`。追加 `--api` 可检查 OCR 接口；线上 OCR 关闭时，符合接口约定的 `503 OCR_DISABLED` 视为预期结果。
+
+CI 门禁：`.github/workflows/ci.yml` 在推送到 `main` 或提交以 `main` 为目标的 PR 时，在 Node 22/24 矩阵上运行语法检查、`git diff --check`、`npm test`、portable 校验器、干净构建、构建产物校验、浏览器烟测和可访问性检查。要让检查失败阻止合并，还需在仓库分支保护或规则集中将对应 CI 检查设为必需。
 
 检查全部武器/物品图鉴效果是否泄露内部脚本名或资源键：
 
