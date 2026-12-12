@@ -21,7 +21,7 @@ export const STAT_FIELD_SCHEMAS = {
   lifeSteal: { key: "lifeSteal", label: "生命窃取 %", unit: "%", step: 1, min: -100, max: 100, integer: false, default: 0 },
   armor: { key: "armor", label: "护甲", unit: "", step: 1, min: -1000, max: 10000, integer: false, default: 0 },
   dodge: { key: "dodge", label: "闪避 %", unit: "%", step: 1, min: -100, max: 100, integer: false, default: 0 },
-  damagePercent: { key: "damagePercent", label: "总伤害 %", unit: "%", step: 1, min: -100, max: 10000, integer: false, default: 0 },
+  damagePercent: { key: "damagePercent", label: "总伤害 %", unit: "%", step: 1, min: -1000, max: 10000, integer: false, default: 0 },
   attackSpeed: { key: "attackSpeed", label: "攻速 %", unit: "%", step: 1, min: -100, max: 10000, integer: false, default: 0 },
   critChance: { key: "critChance", label: "暴击率 %", unit: "%", step: 1, min: -100, max: 100, integer: false, default: 0 },
   meleeDamage: { key: "meleeDamage", label: "近战伤害", unit: "", step: 1, min: -100, max: 100000, integer: false, default: 0 },
@@ -31,6 +31,9 @@ export const STAT_FIELD_SCHEMAS = {
   speed: { key: "speed", label: "移速 %", unit: "%", step: 1, min: -100, max: 1000, integer: false, default: 0 },
   harvesting: { key: "harvesting", label: "收获", unit: "", step: 1, min: -100, max: 10000, integer: false, default: 0 },
   luck: { key: "luck", label: "幸运", unit: "", step: 1, min: -100, max: 10000, integer: false, default: 0 },
+  range: { key: "range", label: "范围", unit: "", step: 1, min: -10000, max: 10000, integer: false, default: 0 },
+  curse: { key: "curse", label: "诅咒", unit: "", step: 1, min: 0, max: 10000, integer: false, default: 0 },
+  level: { key: "level", label: "角色等级", unit: "", step: 1, min: 0, max: 10000, integer: true, default: 0 },
 };
 
 export const WEAPON_FIELD_SCHEMAS = {
@@ -49,14 +52,29 @@ export const WEAPON_FIELD_SCHEMAS = {
   explosionDamageMultiplier: { key: "explosionDamageMultiplier", label: "爆炸伤害倍率", unit: "x", step: 0.05, min: 0, max: 10, integer: false, default: 1 },
   critChance: { key: "critChance", label: "武器暴击率 %", unit: "%", step: 1, min: 0, max: 100, integer: false, default: 0 },
   critMultiplier: { key: "critMultiplier", label: "暴击倍率", unit: "x", step: 0.1, min: 1, max: 10, integer: false, default: 2 },
+  bossDamagePercent: { key: "bossDamagePercent", label: "对 Boss 伤害 %", unit: "%", step: 1, min: 0, max: 10000, integer: false, default: 0 },
+  highHealthDamagePercent: { key: "highHealthDamagePercent", label: "对高生命目标伤害 %", unit: "%", step: 1, min: 0, max: 10000, integer: false, default: 0 },
+  lowHealthDamagePercent: { key: "lowHealthDamagePercent", label: "对低生命目标伤害 %", unit: "%", step: 1, min: 0, max: 10000, integer: false, default: 0 },
+  lowHealthUptimePercent: { key: "lowHealthUptimePercent", label: "低生命目标命中占比估计 %", unit: "%", step: 1, min: 0, max: 100, integer: false, default: 0 },
 };
 
 // 默认值与 DEFAULT_WEAPON.scaling 保持一致（默认武器为 80% 近战缩放）。
 export const SCALING_FIELD_SCHEMAS = {
   meleeDamage: { key: "meleeDamage", label: "近战缩放 %", unit: "%", step: 1, min: 0, max: 1000, integer: false, default: 80 },
-  rangedDamage: { key: "rangedDamage", label: "远程缩放 %", unit: "%", step: 1, min: 0, max: 1000, integer: false, default: 0 },
+  rangedDamage: { key: "rangedDamage", label: "远程缩放 %", unit: "%", step: 1, min: 0, max: 1500, integer: false, default: 0 },
   elementalDamage: { key: "elementalDamage", label: "元素缩放 %", unit: "%", step: 1, min: 0, max: 1000, integer: false, default: 0 },
   engineering: { key: "engineering", label: "工程缩放 %", unit: "%", step: 1, min: 0, max: 1000, integer: false, default: 0 },
+  maxHp: { key: "maxHp", label: "最大生命缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  attackSpeed: { key: "attackSpeed", label: "攻速缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  range: { key: "range", label: "范围缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  curse: { key: "curse", label: "诅咒缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  luck: { key: "luck", label: "幸运缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  lifeSteal: { key: "lifeSteal", label: "生命窃取缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  level: { key: "level", label: "等级缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  speed: { key: "speed", label: "移速缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  dodge: { key: "dodge", label: "闪避缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  harvesting: { key: "harvesting", label: "收获缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  armor: { key: "armor", label: "护甲缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
 };
 
 // 道具变化量允许负值。
@@ -76,6 +94,9 @@ export const ITEM_DELTA_FIELD_SCHEMAS = {
   speed: { key: "speed", label: "移速 % 变化", unit: "%", step: 1, min: -1000, max: 1000, integer: false, default: 0 },
   harvesting: { key: "harvesting", label: "收获 变化", unit: "", step: 1, min: -10000, max: 10000, integer: false, default: 0 },
   luck: { key: "luck", label: "幸运 变化", unit: "", step: 1, min: -10000, max: 10000, integer: false, default: 0 },
+  range: { key: "range", label: "范围 变化", unit: "", step: 1, min: -10000, max: 10000, integer: false, default: 0 },
+  curse: { key: "curse", label: "诅咒 变化", unit: "", step: 1, min: -10000, max: 10000, integer: false, default: 0 },
+  level: { key: "level", label: "角色等级 变化", unit: "", step: 1, min: -10000, max: 10000, integer: true, default: 0 },
 };
 
 export const COMBAT_CONTEXT_FIELD_SCHEMAS = {
@@ -94,7 +115,7 @@ export const COMBAT_CONTEXT_FIELD_SCHEMAS = {
   curseRewardPerPoint: { key: "curseRewardPerPoint", label: "每点诅咒奖励增强 %", unit: "%", step: 1, min: 0, max: 100, integer: false, default: 0.5 },
   structureCount: { key: "structureCount", label: "结构物数量", unit: "", step: 1, min: 0, max: 100, integer: true, default: 0 },
   structureBaseDamage: { key: "structureBaseDamage", label: "结构物基础伤害", unit: "", step: 1, min: 0, max: 100000, integer: false, default: 10 },
-  structureCooldown: { key: "structureCooldown", label: "结构物冷却 秒", unit: "s", step: 0.1, min: 0.05, max: 60, integer: false, default: 1.5 },
+  structureCooldown: { key: "structureCooldown", label: "结构物冷却 秒", unit: "s", step: 0.05, min: 0.05, max: 60, integer: false, default: 1.5 },
   structureEngineeringScaling: { key: "structureEngineeringScaling", label: "结构物工程缩放 %", unit: "%", step: 1, min: 0, max: 1000, integer: false, default: 100 },
   structureUptime: { key: "structureUptime", label: "结构物有效时间 %", unit: "%", step: 1, min: 0, max: 100, integer: false, default: 100 },
   structureHitChance: { key: "structureHitChance", label: "结构物命中率 %", unit: "%", step: 1, min: 0, max: 100, integer: false, default: 85 },
@@ -131,7 +152,10 @@ export function validateNumberValue(rawValue, schema) {
     return { ok: false, value: NaN, error: "请输入数字" };
   }
 
-  const number = toNumeric(rawValue);
+  // 数字输入和分享链接必须完整解析，避免把 .5 或 1e-1 截成 5 或 1。
+  const number = typeof rawValue === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(rawValue.trim())
+    ? Number(rawValue)
+    : typeof rawValue === "number" ? rawValue : NaN;
   if (!Number.isFinite(number)) {
     return { ok: false, value: NaN, error: "必须是有限数字" };
   }

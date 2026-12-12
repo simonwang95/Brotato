@@ -97,7 +97,7 @@
             <button type="button" data-sim-mode="basic" class="is-active">基础模式</button>
             <button type="button" data-sim-mode="advanced">高级模式</button>
           </div>
-          <p class="sim-mode-hint" id="sim-mode-hint">基础模式只保留核心输入；高级参数默认折叠，展开后保留当前值。</p>
+          <p class="sim-mode-hint" id="sim-mode-hint">基础模式隐藏高级输入，已设置的参数仍参与计算。</p>
           <div class="sim-toolbar-actions">
             <button type="button" id="load-example">载入示例</button>
             <button type="button" id="reset-item" class="secondary">清空道具变化</button>
@@ -107,16 +107,17 @@
             <button type="button" id="sim-clear-data" class="secondary">清除数据</button>
           </div>
         </div>
+        <div id="sim-share-preview" class="note" hidden>
+          <span role="status" id="sim-share-message"></span>
+          <button type="button" id="sim-apply-share">保存为我的草稿</button>
+          <a href="#simulator">返回我的配置</a>
+        </div>
         <section class="panel screenshot-panel">
           <div class="panel-header">
             <h2>截图/照片解析</h2>
             <p>上传当前局内截图，只做右侧属性栏 OCR。本地开发通过 npm run start 启动服务并读取 env.local 中的本地模型配置；线上默认关闭，需显式启用。</p>
           </div>
-          <div id="screenshot-uploader" class="screenshot-uploader">
-            <label class="field">
-              <span>当前角色（手动选择）</span>
-              <select id="simulator-character"></select>
-            </label>
+          <div id="screenshot-uploader" class="screenshot-uploader" hidden>
             <label class="field">
               <span>上传截图或照片（PNG / JPEG / WebP）</span>
               <input id="screenshot-file" type="file" accept="image/png,image/jpeg,image/webp" />
@@ -137,6 +138,10 @@
               <h2>角色面板</h2>
               <p>输入当前局内已经显示的属性。百分比属性直接填数字，例如 25% 填 25。</p>
             </div>
+            <label class="field simulator-character">
+              <span>当前角色（手动选择）</span>
+              <select id="simulator-character"></select>
+            </label>
             <div id="stats-fields" class="fields"></div>
           </section>
 

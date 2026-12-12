@@ -11,26 +11,18 @@ export function parseOcrStatsFromText(text) {
     ...statAliases,
   };
 
-  Object.entries(allAliases).forEach(([key, aliases]) => {
-    const matchedLine = lines.find((line) =>
-      aliases.some((alias) => line.toLowerCase().includes(String(alias).toLowerCase())),
-    );
-    if (!matchedLine) return;
-
-    const quoted = [...matchedLine.matchAll(/["“”'](-?\d+(?:\.\d+)?)["“”']/g)].at(-1)?.[1];
-    const numbers = [...matchedLine.matchAll(/(?<![A-Za-z])[-+]?\d+(?:\.\d+)?%?/g)]
-      .map((match) => match[0])
-      .filter((value) => !/^20\d{2}$/.test(value));
-    const rawValue = quoted ?? numbers.at(-1);
-    const number = numberOrExisting(rawValue, NaN);
-    if (!Number.isFinite(number)) return;
-
-    rows.push({
-      key,
-      label: aliases[0],
-      value: number,
-    });
-  });
+  const labels = new Map(Object.entries(allAliases).flatMap(([key, aliases]) =>
+    aliases.map((alias) => [alias.toLowerCase(), key])));
+  const seen = new Set();
+  for (const line of lines) {
+    const match = line.match(/^\s*(?:[-*•]\s*)?["“']?([%\p{L}]+)["”']?[\s:：=|,，]*["“']?([+-]?(?:\d+\.?\d*|\.\d+))\s*%?["”']?[\s,，|]*$/u);
+    if (!match) continue;
+    const key = labels.get(match[1].toLowerCase());
+    const value = Number(match[2]);
+    if (!key || seen.has(key) || !Number.isFinite(value)) continue;
+    seen.add(key);
+    rows.push({ key, label: allAliases[key][0], value });
+  }
 
   if (!rows.length) return null;
   return {

@@ -25,6 +25,7 @@ function snapshot(extractedAt) {
     [files.catalog]: {
       sourceMetadata: metadata(extractedAt),
       records: [{ kind: "weapon", id: "weapon_smg_1", value: 10 }],
+      sets: [{ setId: "blade", bonuses: [{ count: 2, effects: [{ key: "stat_crit_chance", value: 5 }] }] }],
     },
     [files.localization]: {
       sourceMetadata: metadata(extractedAt),
@@ -39,6 +40,15 @@ function snapshot(extractedAt) {
       records: [{ resourcePath: "res://effect.tres", status: "pending-runtime-decode" }],
     },
   };
+}
+
+{
+  const before = snapshot();
+  const after = structuredClone(before);
+  after[files.catalog].sets[0].bonuses.pop();
+  const report = compareOfficialDataSnapshots(before, after);
+  assert.equal(report.hasChanges, true);
+  assert.deepEqual(report.datasets.find((r) => r.label === "catalog").changed, ["set:blade"]);
 }
 
 {

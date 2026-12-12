@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parseOcrStatsFromText, normalizeParsedSimulatorData } from "../src/ui/simulatorParse.js";
 import { parseJsonFromText } from "../src/textParse.js";
 
 // ---------------------------------------------------------------------------
@@ -38,5 +39,11 @@ assert.equal(
   null,
   "fenced non-JSON should return null",
 );
+
+const parsed = parseOcrStatsFromText("远程伤害 5\n总伤害 80%\n攻击速度 33%\n移速 2%\n生命再生：-3");
+assert.deepEqual(normalizeParsedSimulatorData(parsed).stats, {
+  rangedDamage: 5, damagePercent: 80, attackSpeed: 33, speed: 2, hpRegen: -3,
+});
+assert.equal(parseOcrStatsFromText("武器伤害 2\n冷却速度 3"), null);
 
 console.log("textParse tests passed");

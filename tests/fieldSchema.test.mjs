@@ -196,4 +196,11 @@ import { DEFAULT_COMBAT_CONTEXT } from "../src/scenarioData.js";
   }
 }
 
+for (const [input, value] of [[".5", 0.5], ["0.5", 0.5], ["1e-1", 0.1], ["0.1", 0.1], ["-.5", -0.5]]) {
+  assert.equal(validateNumberValue(input, STAT_FIELD_SCHEMAS.damagePercent).value, value);
+}
+for (const input of ["5abc", "1e", "0x10", ".2.3", "10%", true, ["2"]]) {
+  assert.equal(validateNumberValue(input, STAT_FIELD_SCHEMAS.damagePercent).ok, false);
+}
+
 console.log("fieldSchema tests passed");

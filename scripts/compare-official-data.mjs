@@ -8,7 +8,10 @@ const DATASETS = [
     file: "data/official-catalog.json",
     label: "catalog",
     entries(data) {
-      return (data.records ?? []).map((record) => [`${record.kind}:${record.id}`, record]);
+      return [
+        ...(data.records ?? []).map((record) => [`${record.kind}:${record.id}`, record]),
+        ...(data.sets ?? []).map((set) => [`set:${set.setId}`, set]),
+      ];
     },
   },
   {

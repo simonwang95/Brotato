@@ -7,22 +7,13 @@ import {
   calculateKillGrowthPer100Kills,
 } from "../scenarioCalculator.js";
 
+import { SCALING_STATS } from "../calculator.js";
+
 export const OFFICIAL_STAT_TO_PLAN_STAT = {
-  stat_max_hp: "maxHp",
+  ...SCALING_STATS,
   stat_hp_regeneration: "hpRegen",
-  stat_lifesteal: "lifeSteal",
-  stat_armor: "armor",
-  stat_dodge: "dodge",
   stat_percent_damage: "damagePercent",
-  stat_attack_speed: "attackSpeed",
   stat_crit_chance: "critChance",
-  stat_melee_damage: "meleeDamage",
-  stat_ranged_damage: "rangedDamage",
-  stat_elemental_damage: "elementalDamage",
-  stat_engineering: "engineering",
-  stat_range: "range",
-  stat_speed: "speed",
-  stat_harvesting: "harvesting",
   harvesting_growth: "harvesting",
   item_box_gold: "harvesting",
   recycling_gains: "harvesting",
@@ -30,7 +21,6 @@ export const OFFICIAL_STAT_TO_PLAN_STAT = {
   loot_alien_chance: "harvesting",
   extra_loot_aliens_next_wave: "harvesting",
   effect_gain_pct_gold_start_wave_limited: "harvesting",
-  stat_luck: "luck",
   consumable_heal: "hpRegen",
   consumable_heal_over_time: "hpRegen",
   heal_when_pickup_gold: "hpRegen",
@@ -38,7 +28,6 @@ export const OFFICIAL_STAT_TO_PLAN_STAT = {
   heal_on_kill: "hpRegen",
   heal_on_crit_kill: "hpRegen",
   enemy_fruit_drops: "harvesting",
-  stat_curse: "curse",
   gold_on_cursed_enemy_kill: "harvesting",
   enemy_gold_drops: "harvesting",
   curse_locked_items: "curse",

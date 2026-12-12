@@ -14,15 +14,14 @@ import {
   calculatePickupTriggerInteraction,
   calculateScenarioDps,
 } from "../scenarioCalculator.js";
-import {
-  framesToSeconds,
-} from "../calculator.js";
+import { weaponRecordToSimulator } from "../weaponImport.js";
 import {
   findOfficialCharacterRecord,
   getAvailableCharacters,
   resolveOptions,
 } from "./access.js";
 import {
+  allowedWeaponRecords,
   buildOfficialItemCandidate,
   buildOfficialWeaponCandidate,
   entryAllowedByCharacter,
@@ -55,7 +54,8 @@ import {
   buildDecodeStatusMap,
 } from "./evidence.js";
 import {
-  adjustWave20Targets,
+  adjustedTargetRanges,
+  formatStatTarget,
   formatStatPriorities,
 } from "./format.js";
 
@@ -161,13 +161,24 @@ export function scoreOfficialStatSynergy(entry, plan) {
   const matchedStats = collectSynergisticOfficialStats(entry.official).filter((statId) =>
     planStats.has(statId),
   );
-  if (!matchedStats.length) return { score: 0, reasons: [] };
-
   const labels = matchedStats.map((statId) => STAT_LABELS[statId] ?? statId);
-  return {
-    score: Math.min(8, matchedStats.length * 2),
-    reasons: [`官方数值匹配角色目标：${labels.join(" / ")}`],
-  };
+  const reasons = labels.length ? [`官方数值匹配角色目标：${labels.join(" / ")}`] : [];
+  let score = Math.min(8, matchedStats.length * 2);
+  // 附带效果只判定协同，不能改变武器类型或当作主攻击。跨阶级、同一属性不重复计分。
+  if (entry.weapon && score < 8) {
+    for (const effect of entry.official.records.flatMap((r) => r.effects ?? [])) {
+      const source = effect.relatedResources?.weapon_stats ?? effect.relatedResources?.burning_data;
+      const match = source?.scalingStats?.find(({ stat, value }) => {
+        const id = OFFICIAL_STAT_TO_PLAN_STAT[stat];
+        return value > 0 && planStats.has(id) && !matchedStats.includes(id);
+      });
+      if (!match) continue;
+      score += 1;
+      reasons.push(`附带效果匹配${STAT_LABELS[OFFICIAL_STAT_TO_PLAN_STAT[match.stat]]}，未估计额外命中或跳数`);
+      break;
+    }
+  }
+  return { score, reasons };
 }
 
 export function scoreMechanicFit(entry, plan) {
@@ -283,7 +294,7 @@ export function scoreMechanicFit(entry, plan) {
   }
   if (planStats.has("luck") && hasLuckScaling) {
     score += 3;
-    reasons.push("机制修正：官方幸运缩放武器适合 Lucky 高幸运路线");
+    reasons.push("机制修正：官方幸运缩放武器受益于幸运投入");
   }
   if (planStats.has("damagePercent") && officialStats.includes("damagePercent")) {
     score += 2;
@@ -342,7 +353,7 @@ export function scoreMechanicFit(entry, plan) {
   }
   if (planStats.has("armor") && hasArmorScaling) {
     score += 3;
-    reasons.push("机制修正：官方护甲缩放适合骑士防御转输出");
+    reasons.push("机制修正：官方护甲缩放可将防御投入转为输出");
   }
   if (
     (planStats.has("hpRegen") || planStats.has("lifeSteal") || planStats.has("maxHp")) &&
@@ -544,7 +555,7 @@ export function scenarioIdForEntry(entry, mode) {
   if (mode?.id === "endless" || /弹射|贯通|爆炸|拾取|幸运|清怪|覆盖|无尽/.test(text)) {
     return "swarm";
   }
-  if (/Boss|精英|头目|高生命/.test(text)) return "boss";
+  if (/boss|精英|头目|高生命/i.test(text)) return "boss";
   return "normalWave";
 }
 
@@ -554,48 +565,7 @@ export function calculatorWeaponFromRecord(record) {
   const stats = record?.stats;
   if (!stats?.damage || !stats?.cooldown) return null;
 
-  const scaling = Object.fromEntries(
-    Object.entries(OFFICIAL_STAT_TO_PLAN_STAT)
-      .filter(([, statId]) =>
-        ["meleeDamage", "rangedDamage", "elementalDamage", "engineering"].includes(statId),
-      )
-      .map(([, statId]) => [statId, 0]),
-  );
-  (stats.scalingStats ?? []).forEach((scalingStat) => {
-    const statId = OFFICIAL_STAT_TO_PLAN_STAT[scalingStat.stat];
-    if (scaling[statId] !== undefined) {
-      scaling[statId] += Number(scalingStat.value) * 100;
-    }
-  });
-  const effectValue = (key) =>
-    (record.effects ?? [])
-      .filter((effect) => effect.key === key && effect.value > 0)
-      .reduce((sum, effect) => sum + Number(effect.value ?? 0), 0);
-
-  return {
-    name: record.nameKey,
-    baseDamage: stats.damage,
-    // R1：冷却单位统一用 framesToSeconds（帧 → 秒），与图鉴显示和模拟器带入同源。
-    cooldown: framesToSeconds(stats.cooldown),
-    hitsPerAttack: Math.max(1, stats.nb_projectiles ?? 1),
-    piercing: stats.piercing ?? 0,
-    piercingDamageMultiplier:
-      stats.piercing_dmg_reduction === undefined
-        ? 0.5
-        : Math.max(0, 1 - stats.piercing_dmg_reduction),
-    bounces: stats.bounce ?? 0,
-    bounceDamageMultiplier:
-      stats.bounce_dmg_reduction === undefined
-        ? 0.5
-        : Math.max(0, 1 - stats.bounce_dmg_reduction),
-    explosionTargets: stats.explosion_targets ?? 0,
-    explosionDamageMultiplier: stats.explosion_damage_multiplier ?? 1,
-    bossDamagePercent: effectValue("damage_against_bosses"),
-    highHealthDamagePercent: effectValue("bonus_damage_against_targets_above_hp"),
-    critChance: (stats.crit_chance ?? 0) * 100,
-    critMultiplier: stats.crit_damage ?? 2,
-    scaling,
-  };
+  return { ...weaponRecordToSimulator(record), name: record.nameKey };
 }
 
 export function bestWeaponScenarioModel(entry, plan, mode) {
@@ -693,6 +663,7 @@ export function scoreScenarioModel(entry, plan, mode) {
     return {
       score,
       reasons,
+      record: weaponModel.record,
     };
   }
 
@@ -1018,7 +989,7 @@ export function scoreRecommendation(entry, preference, plan, mode) {
     scenario: scenarioModel.score,
   };
   const score = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
-  return { score, reasons, breakdown };
+  return { score, reasons, breakdown, scoredRecord: scenarioModel.record };
 }
 
 export function sortByRecommendationScore(entries, preference, plan, mode) {
@@ -1031,6 +1002,7 @@ export function sortByRecommendationScore(entries, preference, plan, mode) {
     .sort((a, b) => b.scoring.score - a.scoring.score || a.index - b.index)
     .map(({ entry, scoring }) => ({
       ...entry,
+      scoredRecord: scoring.scoredRecord,
       recommendationScore: scoring.score,
       recommendationReasons: scoring.reasons.slice(0, 12),
       // P1-9：结构化评分分解，供权重变化影响报告使用。
@@ -1107,16 +1079,20 @@ export function generateStrategyGuide(characterId, modeId = "normal20", options 
   }
   const scoringPlan = {
     ...plan,
+    wave20Targets: adjustedTargetRanges(plan.wave20Targets, resolvedOptions.danger),
     characterId,
     officialCharacter: findOfficialCharacterRecord(options.officialCatalog, character),
   };
 
-  const manualWeapons = plan.recommendedWeapons.map((entry) =>
-    resolveWeapon(entry, options.officialCatalog),
-  );
+  const weaponCatalog = options.officialCatalog
+    ? { ...options.officialCatalog, records: allowedWeaponRecords(options.officialCatalog, scoringPlan) }
+    : null;
+  const manualWeapons = plan.recommendedWeapons
+    .map((entry) => resolveWeapon(entry, weaponCatalog))
+    .filter((entry) => !weaponCatalog || entry.official.found);
   const manualItems = plan.keyItems.map((entry) => resolveItem(entry, options.officialCatalog));
-  const weaponPool = options.officialCatalog
-    ? expandOfficialWeaponPool(manualWeapons, options, scoringPlan)
+  const weaponPool = weaponCatalog
+    ? expandOfficialWeaponPool(manualWeapons, { ...options, officialCatalog: weaponCatalog }, scoringPlan)
     : manualWeapons;
   const itemPool = options.officialCatalog
     ? expandOfficialItemPool(manualItems, options, scoringPlan)
@@ -1158,7 +1134,7 @@ export function generateStrategyGuide(characterId, modeId = "normal20", options 
     keyItems,
     allItemCandidates: sortedItemPool,
     statPriority: formatStatPriorities(plan.statPriority),
-    wave20Targets: adjustWave20Targets(plan.wave20Targets, resolvedOptions.danger),
+    wave20Targets: Object.entries(scoringPlan.wave20Targets).map(([id, range]) => formatStatTarget(id, range)),
     rhythm: plan.rhythm,
     sourceNotes: character.sourceNotes,
   };

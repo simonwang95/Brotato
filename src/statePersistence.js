@@ -32,7 +32,7 @@ const SIMULATOR_MODES = ["basic", "advanced"];
 const PAGE_IDS = ["guide", "compendium", "simulator"];
 const COMPENDIUM_TAB_IDS = ["characters", "weapons", "items"];
 const COMPENDIUM_DLC_FILTERS = ["all", "official", "dlc"];
-const COMPENDIUM_TIER_FILTERS = ["all", "0", "1", "2", "3", "4"];
+const COMPENDIUM_TIER_FILTERS = ["all", "0", "1", "2", "3"];
 const COMPENDIUM_UNLOCK_FILTERS = ["all", "unlocked", "locked"];
 
 const SCENARIO_IDS = getAvailableScenarios().map((entry) => entry.id);
@@ -137,10 +137,23 @@ function sanitizeWeaponName(value) {
   return trimmed || DEFAULT_WEAPON.name;
 }
 
+function recordId(value) {
+  return typeof value === "string" && /^weapon_[a-z0-9_]{1,96}$/.test(value) ? value : "";
+}
+
+// v1 旧数字组的顺序固定，新字段只能从末尾追加。
+const LEGACY_LENGTHS = { n: 15, w: 12, sc: 4, d: 15, x: 22 };
+
 function validateNumericGroup(rawGroup, { schemas, defaults }, errors, label) {
   const source = rawGroup && typeof rawGroup === "object" ? rawGroup : {};
   const out = {};
-  for (const [key, schema] of Object.entries(schemas)) {
+  const group = { stats: "n", itemDelta: "d", weapon: "w", "weapon.scaling": "sc", combatContext: "x" }[label];
+  for (const [index, schema] of Object.values(schemas).entries()) {
+    // 本地旧草稿按字段名存储，新字段缺失时直接补默认值。
+    if (index >= LEGACY_LENGTHS[group] && !Object.hasOwn(source, schema.key)) {
+      out[schema.key] = defaults[schema.key];
+      continue;
+    }
     const result = validateNumberValue(source[schema.key], schema);
     if (result.ok) {
       out[schema.key] = result.value;
@@ -198,6 +211,7 @@ export function validateDraft(raw) {
   };
   draft.weapon = {
     name: sanitizeWeaponName(raw.weapon?.name),
+    recordId: recordId(raw.weapon?.recordId),
     ...validateNumericGroup(raw.weapon, NUMERIC_GROUPS.weapon, errors, "weapon"),
     scaling: validateNumericGroup(raw.weapon?.scaling, NUMERIC_GROUPS.scaling, errors, "weapon.scaling"),
   };
@@ -205,8 +219,6 @@ export function validateDraft(raw) {
 }
 
 // 把校验通过的草稿写回运行状态。
-// weapon 与 DEFAULT_WEAPON 合并，保留 UI 未暴露但计算器仍读取的字段
-// （bossDamagePercent / highHealthDamagePercent）。
 export function applyDraft(state, draft) {
   state.activePage = draft.page;
   state.compendiumTab = draft.compendium.tab;
@@ -300,6 +312,9 @@ function encodeNumericGroup(source, schemas) {
 
 export function buildShareHash(state) {
   const params = new URLSearchParams();
+  params.set("v", "2");
+  params.set("name", sanitizeWeaponName(state.weapon.name));
+  params.set("id", recordId(state.weapon.recordId));
   params.set("c", state.simulatorCharacter);
   params.set("m", state.simulatorMode);
   params.set("n", encodeNumericGroup(state.stats, STAT_FIELD_SCHEMAS));
@@ -320,7 +335,7 @@ export function buildShareHash(state) {
 }
 
 // 解析分享链接：永不抛异常；非法参数忽略或回退默认值，并在 errors 中说明。
-export function parseShareHash(hash) {
+export function parseShareHash(hash, base = defaultDraft()) {
   if (typeof hash !== "string" || !hash.startsWith(SHARE_PREFIX)) {
     return { ok: false, draft: null, errors: ["不是模拟器分享链接"] };
   }
@@ -331,13 +346,21 @@ export function parseShareHash(hash) {
     return { ok: false, draft: null, errors: [`分享链接解析失败：${error.message}`] };
   }
   const errors = [];
-  const draft = defaultDraft();
+  const legacy = !params.has("v");
+  if (!legacy && params.get("v") !== "2") {
+    return { ok: false, draft: null, errors: ["不支持的分享版本"] };
+  }
+  let applied = 0;
+  const draft = structuredClone(base);
   draft.page = "simulator";
 
   const getEnum = (key, allowed) => {
     const value = params.get(key);
     if (value === null || value === "") return null;
-    if (allowed.includes(value)) return value;
+    if (allowed.includes(value)) {
+      applied++;
+      return value;
+    }
     errors.push(`参数 ${key} 无效，已忽略`);
     return null;
   };
@@ -347,17 +370,23 @@ export function parseShareHash(hash) {
     if (value === null || value === "") return;
     const entries = Object.values(schemas);
     const parts = value.split(",");
-    if (parts.length !== entries.length) {
+    const oldGroup = legacy && parts.length === LEGACY_LENGTHS[key];
+    if (!oldGroup && parts.length !== entries.length) {
       errors.push(`参数 ${key} 有 ${parts.length} 个值，期望 ${entries.length} 个，已忽略`);
       return;
     }
+    const previous = applied;
     entries.forEach((schema, index) => {
+      if (index >= parts.length) {
+        if (applied > previous) target[schema.key] = defaults[schema.key];
+        return;
+      }
       const result = validateNumberValue(parts[index], schema);
       if (result.ok) {
+        applied++;
         target[schema.key] = result.value;
       } else {
-        target[schema.key] = defaults[schema.key];
-        errors.push(`参数 ${key} 的 ${schema.key} 无效，已回退默认值`);
+        errors.push(`参数 ${key} 的 ${schema.key} 无效，已保留原值`);
       }
     });
   };
@@ -367,8 +396,13 @@ export function parseShareHash(hash) {
   const simulatorMode = getEnum("m", SIMULATOR_MODES);
   if (simulatorMode) draft.simulator.mode = simulatorMode;
   getGroup("n", STAT_FIELD_SCHEMAS, DEFAULT_STATS, draft.stats);
+  const beforeWeapon = applied;
   getGroup("w", WEAPON_FIELD_SCHEMAS, DEFAULT_WEAPON, draft.weapon);
   getGroup("sc", SCALING_FIELD_SCHEMAS, DEFAULT_WEAPON.scaling, draft.weapon.scaling);
+  if (applied > beforeWeapon) {
+    if (params.has("name") || legacy) draft.weapon.name = sanitizeWeaponName(params.get("name"));
+    draft.weapon.recordId = recordId(params.get("id"));
+  }
   getGroup("d", ITEM_DELTA_FIELD_SCHEMAS, DEFAULT_ITEM_DELTA, draft.itemDelta);
   getGroup("x", COMBAT_CONTEXT_FIELD_SCHEMAS, DEFAULT_COMBAT_CONTEXT, draft.combatContext);
   const roundingMode = getEnum("r", ROUNDING_MODES);
@@ -390,5 +424,6 @@ export function parseShareHash(hash) {
   const strategyPreference = getEnum("pf", PREFERENCE_IDS);
   if (strategyPreference) draft.strategy.preference = strategyPreference;
 
+  if (!applied) return { ok: false, draft: null, errors: [...errors, "没有有效分享参数"] };
   return { ok: true, draft, errors };
 }

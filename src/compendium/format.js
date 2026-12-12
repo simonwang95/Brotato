@@ -150,7 +150,77 @@ export function formatPetEffect(effect) {
   return `${summary.replace(/；具体[^。]+。?$/, "")}; ${details.join("；")}。`;
 }
 
-export function formatEffectDetail(effect) {
+function formatCharacterEffect(effect, lookup) {
+  const { key, textKey, value, customKey, effectParameters: p = {} } = effect;
+  if (["starting_item", "cursed_starting_item", "starting_weapon"].includes(customKey)) {
+    const label = customKey === "starting_weapon" ? "起始武器" : "起始物品";
+    const name = lookup?.(key) || "名称待校验";
+    return `${label}：${customKey === "cursed_starting_item" ? "被诅咒的" : ""}${name} ${signedNumber(value)}`;
+  }
+  if (key === "lock" && customKey === "remove_shop_items") return "商店移除锁定选项";
+  switch (textKey) {
+    case "effect_destroy_weapons": return "进入商店时所有武器都会损坏";
+    case "EFFECT_INCREASE_MATERIAL_VALUE": return `拾取的材料价值 ${signedNumber(value)}%`;
+    case "effect_no_structures": return "无法建造结构物";
+    case "effect_bonus_non_elemental_damage_against_burning_targets":
+      return `对燃烧目标的非元素伤害 ${signedNumber(value)}%`;
+    case "EFFECT_EXPLODE_AND_BURN_ON_CONSUMABLE":
+      return formatBurning(effect, "拾取消耗品时爆炸并施加燃烧");
+    case "effect_cryptid":
+    case "effect_pacifist":
+      return `每波结束时，每存活一个${key === "cryptid" ? "树木" : "敌人"}获得 ${value} 材料和经验`;
+    case "effect_extra_loot_aliens": return `每波额外出现 ${value} 个战利品外星人`;
+    case "effect_stronger_loot_aliens_on_kill": return "击杀战利品外星人后，后续战利品外星人变强";
+    case "EFFECT_GAIN_STAT_FOR_EVERY_DIFFERENT_STAT":
+    case "EFFECT_GAIN_STAT_FOR_DUPLICATE_ITEMS": {
+      const type = effect.statScaled === "duplicate_item" ? "重复物品或武器" : `不同的${statLabel(effect.statScaled)}`;
+      return `每持有一件${type}，${statLabel(key)} ${formatStatValue(key, value)}`;
+    }
+    case "EFFECT_CONVERT_STAT_TEMP_HALF_WAVE":
+    case "effect_convert_stat_end_of_wave": {
+      const when = key === "materials" ? "每波结束时" : "每波过半后临时";
+      if (!p.toStat || !Number.isFinite(p.pct_converted) || !Number.isFinite(p.to_value)) return "属性转换比例待校验";
+      return `${when}转换 ${p.pct_converted}% 的${statLabel(key)}，每 ${value} 点换 ${p.to_value} 点${statLabel(p.toStat)}`;
+    }
+    case "effect_hp_shop": return "消耗最大生命购买物品";
+    case "EFFECT_SPECIFIC_ITEM_PRICE": return `${lookup?.(key) || "指定物品"}价格 ${signedNumber(value)}%`;
+    case "EFFECT_POISONED_FRUIT": return `${value}% 的水果有毒，伤害无视闪避和护甲`;
+    case "effect_group_structures": return "结构物会集中生成";
+    case "effect_guaranteed_shop_item": return `商店通常出售 ${value} 件${lookup?.(key) || "指定物品"}`;
+    case "effect_upgraded_baits": return "诱饵使之后每波都出现特殊敌人";
+    case "EFFECT_ITEM_STEALS": return `每次进商店可窃取 ${value} 件物品`;
+    case "effect_item_steals_spawns_elite": return "在商店偷窃会生成精英怪";
+    case "effect_stronger_elites_on_kill": return "击杀精英怪或首领后，后续精英怪和首领变强";
+    case "EFFECT_DISABLE_ITEM_LOCKING": return "无法锁定商店物品";
+    case "effect_generalist": return `最多持有 ${value} 件近战武器`;
+    case "effect_no_heal": return "无法治疗";
+    case "EFFECT_GOLD_ON_EVERY_STEP": return `每波每前进 ${p.value2 ?? "待校验"} 步获得 ${value} 材料`;
+    case "EFFECT_MELEE_WEAPON_BONUS": return `使用近战武器时${statLabel(effect.statDisplayedName)} ${signedNumber(value)}`;
+    case "effect_bonus_weapon_class_damage_against_cursed_enemies":
+      return `${setLabelFromId(key.replace("weapon_class_", ""))}武器对诅咒敌人的伤害 ${signedNumber(value)}%`;
+    case "effect_cant_attack_while_moving": return "移动时无法攻击";
+    case "EFFECT_GOLD_WHILE_NOT_MOVING": return `静止时每秒获得当前材料的 ${value}%，上限 ${p.value2 ?? "待校验"}`;
+    case "effect_max_weapon_tier": return `最高武器阶级：T${value + 1}`;
+    default: return null;
+  }
+}
+
+function formatBurning(effect, trigger) {
+  const burning = effect.relatedResources?.burning_data;
+  if (!burning) return `${trigger}，燃烧参数待解码`;
+  const parts = [
+    Number.isFinite(burning.damage) ? `每跳 ${burning.damage} 伤害` : "伤害待解码",
+    Number.isFinite(burning.duration) ? `持续 ${burning.duration} 秒` : "持续时间待解码",
+    Number.isFinite(burning.chance) ? `概率 ${formatFractionChance(burning.chance)}` : "触发概率待解码",
+  ];
+  if (burning.scalingStats?.length) parts.push(`缩放 ${formatScalingStats(burning.scalingStats)}`);
+  if (Number.isFinite(burning.spread)) parts.push(`基础传播数 ${burning.spread}`);
+  return `${trigger}，${parts.join("，")}。实际跳数和传播触发链待解码`;
+}
+
+export function formatEffectDetail(effect, lookup) {
+  const characterText = formatCharacterEffect(effect, typeof lookup === "function" ? lookup : null);
+  if (characterText) return characterText;
   const trigger = effectTextLabel(effect.textKey);
   const keyLabel = statLabel(effect.key);
   const scriptPath = effect.scriptPath ?? "";
@@ -179,33 +249,30 @@ export function formatEffectDetail(effect) {
     return `${attackType}时有 ${formatFractionChance(effect.chance)} 概率爆炸`;
   }
 
-  if (scriptPath.includes("burning_effect")) {
-    const burning = effect.relatedResources?.burning_data;
-    if (burning) {
-      const details = [
-        Number.isFinite(burning.damage) ? `每跳 ${burning.damage} 伤害` : "伤害未知",
-        Number.isFinite(burning.duration) ? `持续 ${burning.duration} 秒` : "持续时间未知",
-        Number.isFinite(burning.chance) ? `概率 ${formatFractionChance(burning.chance)}` : "触发概率待解码",
-      ];
-      if (burning.scalingStats?.length) details.push(`缩放 ${formatScalingStats(burning.scalingStats)}`);
-      return `命中时施加燃烧；${details.join("，")}；传播/跳数参数待解码`;
-    }
-    return "命中时施加燃烧；燃烧伤害、持续时间和触发参数待解码";
-  }
+  if (scriptPath.includes("burning_effect")) return formatBurning(effect, "命中时施加燃烧");
 
   if (scriptPath.includes("slow_in_zone_effect")) {
-    return "命中时生成减速区域；减速幅度和持续时间待解码";
+    return "投射物周围的敌人减速，减速幅度和持续时间待解码";
   }
 
   if (scriptPath.includes("projectiles_on_hit_effect")) {
     const count = Number.isFinite(effect.value) ? effect.value : "若干";
-    if (effect.key === "effect_lightning_on_hit") {
-      return `命中时产生 ${count} 个闪电投射物；投射物伤害参数待解码`;
+    const kind = effect.key === "effect_lightning_on_hit" ? "闪电" :
+      effect.key === "EFFECT_SLOW_PROJECTILES_ON_HIT" ? "减速" : "额外";
+    return `命中时产生 ${count} 个${kind}投射物，每个造成 ${formatDamageProfile(effect.relatedResources?.weapon_stats)}`;
+  }
+
+  const structure = effect.relatedResources?.stats;
+  if (structure && /structure_effect|turret_effect/.test(scriptPath)) {
+    if (effect.textKey === "effect_turret_healing") {
+      return `医疗炮塔每次恢复 ${structure.damage} 生命（${formatScalingStats(structure.scalingStats)}），间隔 ${formatCompactCooldown(structure.cooldown)}`;
     }
-    if (effect.key === "EFFECT_SLOW_PROJECTILES_ON_HIT") {
-      return `命中时产生 ${count} 个减速投射物；投射物伤害参数待解码`;
+    if (effect.textKey === "effect_landmines") {
+      return `地雷每 ${effect.effectParameters?.spawn_cooldown ?? "待解码"} 秒生成一次，造成 ${formatDamageProfile(structure)}`;
     }
-    return `命中时产生 ${count} 个额外投射物；投射物伤害参数待解码`;
+    if (["effect_turret", "effect_turret_laser", "effect_turret_rocket", "effect_tyler"].includes(effect.textKey)) {
+      return formatRelatedWeaponStats(structure, trigger);
+    }
   }
 
   if (
@@ -244,12 +311,16 @@ export function formatEffectDetail(effect) {
       return `附加目标当前生命值 ${effect.value}% 的伤害`;
     }
     if (effect.key === "break_on_hit") {
-      return "命中时触发武器破损机制；具体概率和结果待解码";
+      const materials = effect.effectParameters?.value2;
+      return Number.isFinite(effect.value) && Number.isFinite(materials)
+        ? `命中时有 ${effect.value}% 概率损坏武器并掉落 ${materials} 材料`
+        : "命中时武器可能损坏，概率及掉落材料待解码";
     }
   }
 
   if (scriptPath.includes("weapon_slow_on_hit_effect")) {
-    const scaledStat = effect.stat ? `随${statLabel(effect.stat)}提高` : "缩放属性待解码";
+    const stat = effect.effectParameters?.scalingStat ?? effect.stat;
+    const scaledStat = stat ? `随${statLabel(stat)}提高` : "缩放属性待解码";
     return `命中时减速敌人，${scaledStat}（效果等级 ${signedNumber(effect.value)}）`;
   }
 
@@ -482,6 +553,10 @@ export function formatEffectDetail(effect) {
       return formatCustomScalingEffect(effect, trigger);
     }
     const scaled = statLabel(effect.statScaled);
+    if (["living_enemy", "burning_enemy"].includes(effect.statScaled)) {
+      return `每有一名${scaled}，${statLabel(effect.key)} ${formatStatValue(effect.key, effect.value)}`;
+    }
+    if (effect.statScaled === "item_bait") return `每持有一件诱饵，${statLabel(effect.key)} ${formatStatValue(effect.key, effect.value)}`;
     const permanent = effect.permStatsOnly ? "永久" : "";
     return `每 ${effect.nbStatScaled ?? 1} 点${permanent}${scaled}：${statLabel(
       effect.key,
@@ -583,8 +658,6 @@ export function formatEffectDetail(effect) {
   if (effect.key) {
     const value = formatStatValue(effect.key, effect.value);
     if (effect.key === "min_weapon_tier") return `最低武器阶级：T${effect.value + 1}`;
-    if (effect.customKey === "starting_weapon") return `起始武器：${effect.key}`;
-    if (effect.customKey === "starting_item") return `起始物品：${keyLabel} ${signedNumber(effect.value)}`;
     if (BINARY_EFFECT_KEYS.has(effect.key)) return keyLabel;
     if (trigger && Number.isFinite(effect.value) && effect.value === 0) return trigger;
     if (effect.customKey === "stats_end_of_wave") {

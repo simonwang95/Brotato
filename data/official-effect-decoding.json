@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "generatedFrom": "data/official-catalog.json",
   "sourceMetadata": {
-    "extractorVersion": "brotato-static-extractors@5",
-    "extractedAt": "2026-09-02T12:23:53.492Z",
+    "extractorVersion": "brotato-static-extractors@6",
+    "extractedAt": "2026-12-12T15:14:47.404Z",
     "productVersion": "1.1.12.0.beta-3",
     "productVersionEvidence": "Brotato.app/Contents/Info.plist:CFBundleShortVersionString",
     "packages": [
@@ -24,11 +24,11 @@
   },
   "note": "这是官方静态效果解码边界清单。所有图鉴中仍显示待解码/未知的效果都必须进入清单；decoded-static-parameters 仅表示可用的主资源/SubResource 参数已读取，partial 或 pending 项不能直接当作精确 DPS。",
   "summary": {
-    "total": 128,
+    "total": 129,
     "byGroup": {
       "break-on-hit": 4,
       "burn-on-hit": 1,
-      "burning": 19,
+      "burning": 20,
       "charm": 4,
       "conditional-static-effect": 4,
       "damage-taken-window": 6,
@@ -39,22 +39,23 @@
       "periodic-sub-effect": 6,
       "pet-static-parameters": 9,
       "projectile-trigger": 2,
+      "shop-lock": 1,
       "slow-zone": 7,
       "structure-internal-parameters": 31,
       "timed-temporary-stat": 4,
-      "unclassified-runtime-effect": 3
+      "weapon-slow": 2
     },
     "byStatus": {
-      "pending-runtime-decode": 14,
-      "decoded-static-parameters": 43,
-      "partial-static-decode": 71
+      "decoded-static-parameters": 61,
+      "partial-static-decode": 61,
+      "pending-runtime-decode": 7
     }
   },
   "records": [
     {
       "group": "break-on-hit",
-      "status": "pending-runtime-decode",
-      "impactScope": "命中时的武器破损机制；触发概率和破损结果仍需从运行时脚本确认。",
+      "status": "decoded-static-parameters",
+      "impactScope": "每次命中的破损概率和掉落材料来自双值资源与官方中文模板。未估计整波损耗或材料收益。",
       "kind": "weapon",
       "nameKey": "WEAPON_BRICK",
       "recordId": "weapon_brick_1",
@@ -66,8 +67,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时触发武器破损机制；具体概率和结果待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时有 1% 概率损坏武器并掉落 10 材料",
+      "hasPendingDisplay": false,
       "effectParameters": {
         "value2": 10
       },
@@ -76,8 +77,8 @@
     },
     {
       "group": "break-on-hit",
-      "status": "pending-runtime-decode",
-      "impactScope": "命中时的武器破损机制；触发概率和破损结果仍需从运行时脚本确认。",
+      "status": "decoded-static-parameters",
+      "impactScope": "每次命中的破损概率和掉落材料来自双值资源与官方中文模板。未估计整波损耗或材料收益。",
       "kind": "weapon",
       "nameKey": "WEAPON_BRICK",
       "recordId": "weapon_brick_2",
@@ -89,8 +90,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时触发武器破损机制；具体概率和结果待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时有 1% 概率损坏武器并掉落 30 材料",
+      "hasPendingDisplay": false,
       "effectParameters": {
         "value2": 30
       },
@@ -99,8 +100,8 @@
     },
     {
       "group": "break-on-hit",
-      "status": "pending-runtime-decode",
-      "impactScope": "命中时的武器破损机制；触发概率和破损结果仍需从运行时脚本确认。",
+      "status": "decoded-static-parameters",
+      "impactScope": "每次命中的破损概率和掉落材料来自双值资源与官方中文模板。未估计整波损耗或材料收益。",
       "kind": "weapon",
       "nameKey": "WEAPON_BRICK",
       "recordId": "weapon_brick_3",
@@ -112,8 +113,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时触发武器破损机制；具体概率和结果待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时有 1% 概率损坏武器并掉落 75 材料",
+      "hasPendingDisplay": false,
       "effectParameters": {
         "value2": 75
       },
@@ -122,8 +123,8 @@
     },
     {
       "group": "break-on-hit",
-      "status": "pending-runtime-decode",
-      "impactScope": "命中时的武器破损机制；触发概率和破损结果仍需从运行时脚本确认。",
+      "status": "decoded-static-parameters",
+      "impactScope": "每次命中的破损概率和掉落材料来自双值资源与官方中文模板。未估计整波损耗或材料收益。",
       "kind": "weapon",
       "nameKey": "WEAPON_BRICK",
       "recordId": "weapon_brick_4",
@@ -135,8 +136,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时触发武器破损机制；具体概率和结果待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时有 1% 概率损坏武器并掉落 200 材料",
+      "hasPendingDisplay": false,
       "effectParameters": {
         "value2": 200
       },
@@ -182,7 +183,58 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
+      "kind": "character",
+      "nameKey": "CHARACTER_CHEF",
+      "recordId": "character_chef",
+      "resourcePath": "res://dlcs/dlc_1/characters/chef/effects/chef_effect_2b.tres",
+      "effectKey": "explode_on_consumable_burning",
+      "textKey": "EFFECT_EXPLODE_AND_BURN_ON_CONSUMABLE",
+      "scriptPath": "res://effects/items/item_exploding_and_burn_effect.gd",
+      "value": 1,
+      "chance": 1,
+      "customKey": null,
+      "customArgs": "[ SubResource( 1 ) ]",
+      "displayText": "拾取消耗品时爆炸并施加燃烧，每跳 1 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
+      "hasPendingDisplay": true,
+      "effectParameters": {
+        "chance": 1,
+        "base_smoke_amount": 20,
+        "scale": 2.5
+      },
+      "relatedResources": {
+        "burning_data": {
+          "path": "res://dlcs/dlc_1/characters/chef/effects/chef_burning_data.tres",
+          "scriptPath": "res://effects/burning_data.gd",
+          "damage": 1,
+          "chance": 1,
+          "duration": 5,
+          "spread": 0,
+          "scalingStats": [
+            {
+              "stat": "stat_elemental_damage",
+              "value": 1
+            }
+          ]
+        },
+        "stats": {
+          "path": "res://dlcs/dlc_1/characters/chef/effects/chef_explosion_stats.tres",
+          "scriptPath": "res://weapons/weapon_stats/weapon_stats.gd",
+          "cooldown": 60,
+          "damage": 0,
+          "crit_chance": 0.03,
+          "crit_damage": 1.5,
+          "min_range": 0,
+          "max_range": 150,
+          "knockback": 0
+        }
+      },
+      "subEffects": []
+    },
+    {
+      "group": "burning",
+      "status": "partial-static-decode",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FIREBALL",
       "recordId": "weapon_fireball_2",
@@ -194,7 +246,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 3 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 3 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -218,7 +270,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FIREBALL",
       "recordId": "weapon_fireball_3",
@@ -230,7 +282,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 4 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 4 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -254,7 +306,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FIREBALL",
       "recordId": "weapon_fireball_4",
@@ -266,7 +318,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 5 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 5 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -290,7 +342,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMETHROWER",
       "recordId": "weapon_flamethrower_2",
@@ -302,7 +354,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 1 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 1 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -326,7 +378,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMETHROWER",
       "recordId": "weapon_flamethrower_3",
@@ -338,7 +390,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 3 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 3 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -362,7 +414,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMETHROWER",
       "recordId": "weapon_flamethrower_4",
@@ -374,7 +426,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 5 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 5 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -398,7 +450,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMING_BRASS_KNUCKLES",
       "recordId": "weapon_flaming_brass_knuckles_2",
@@ -410,7 +462,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 10 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 10 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -434,7 +486,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMING_BRASS_KNUCKLES",
       "recordId": "weapon_flaming_brass_knuckles_3",
@@ -446,7 +498,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 15 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 15 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -470,7 +522,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_FLAMING_BRASS_KNUCKLES",
       "recordId": "weapon_flaming_brass_knuckles_4",
@@ -482,7 +534,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 18 伤害，持续 7 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 18 伤害，持续 7 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -506,7 +558,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_PARTICLE_ACCELERATOR",
       "recordId": "weapon_particle_accelerator_3",
@@ -518,7 +570,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 8 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 8 伤害，持续 8 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -542,7 +594,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_PARTICLE_ACCELERATOR",
       "recordId": "weapon_particle_accelerator_4",
@@ -554,7 +606,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 10 伤害，持续 10 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 10 伤害，持续 10 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -578,7 +630,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_TORCH",
       "recordId": "weapon_torch_1",
@@ -590,7 +642,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 3 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 3 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -614,7 +666,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_TORCH",
       "recordId": "weapon_torch_2",
@@ -626,7 +678,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 5 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 5 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -650,7 +702,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_TORCH",
       "recordId": "weapon_torch_3",
@@ -662,7 +714,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 8 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 8 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -686,7 +738,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_TORCH",
       "recordId": "weapon_torch_4",
@@ -698,7 +750,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 12 伤害，持续 9 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 12 伤害，持续 9 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -722,7 +774,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_WAND",
       "recordId": "weapon_wand_1",
@@ -734,7 +786,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 3 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 3 伤害，持续 3 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -758,7 +810,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_WAND",
       "recordId": "weapon_wand_2",
@@ -770,7 +822,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 5 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 5 伤害，持续 5 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -794,7 +846,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_WAND",
       "recordId": "weapon_wand_3",
@@ -806,7 +858,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 8 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 8 伤害，持续 6 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -830,7 +882,7 @@
     {
       "group": "burning",
       "status": "partial-static-decode",
-      "impactScope": "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
+      "impactScope": "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_WAND",
       "recordId": "weapon_wand_4",
@@ -842,7 +894,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时施加燃烧；每跳 12 伤害，持续 9 秒，概率 100%，缩放 100% 元素伤害；传播/跳数参数待解码",
+      "displayText": "命中时施加燃烧，每跳 12 伤害，持续 9 秒，概率 100%，缩放 100% 元素伤害，基础传播数 0。实际跳数和传播触发链待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {
@@ -1230,8 +1282,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_CACTI_CLUB",
       "recordId": "weapon_cacti_club_1",
@@ -1243,8 +1295,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 3 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 3 个额外投射物，每个造成 1（60% 远程伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1274,8 +1326,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_CACTI_CLUB",
       "recordId": "weapon_cacti_club_2",
@@ -1287,8 +1339,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 4 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 4 个额外投射物，每个造成 2（70% 远程伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1318,8 +1370,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_CACTI_CLUB",
       "recordId": "weapon_cacti_club_3",
@@ -1331,8 +1383,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 5 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 5 个额外投射物，每个造成 3（80% 远程伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1362,8 +1414,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_CACTI_CLUB",
       "recordId": "weapon_cacti_club_4",
@@ -1375,8 +1427,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 6 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 6 个额外投射物，每个造成 4（100% 远程伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1406,8 +1458,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_DEXTROYER",
       "recordId": "weapon_dextroyer_4",
@@ -1419,8 +1471,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 1 个闪电投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 1 个闪电投射物，每个造成 30（100% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1450,8 +1502,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_LIGHTNING_SHIV",
       "recordId": "weapon_lightning_shiv_1",
@@ -1463,8 +1515,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 1 个闪电投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 1 个闪电投射物，每个造成 5（80% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1494,8 +1546,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_LIGHTNING_SHIV",
       "recordId": "weapon_lightning_shiv_2",
@@ -1507,8 +1559,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 1 个闪电投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 1 个闪电投射物，每个造成 6（80% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1538,8 +1590,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_LIGHTNING_SHIV",
       "recordId": "weapon_lightning_shiv_3",
@@ -1551,8 +1603,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 1 个闪电投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 1 个闪电投射物，每个造成 8（80% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1582,8 +1634,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_LIGHTNING_SHIV",
       "recordId": "weapon_lightning_shiv_4",
@@ -1595,8 +1647,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 1 个闪电投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 1 个闪电投射物，每个造成 11（80% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1626,8 +1678,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_SNIPER_GUN",
       "recordId": "weapon_sniper_gun_3",
@@ -1639,8 +1691,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 5 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 5 个额外投射物，每个造成 5（10% 范围）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1670,8 +1722,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_SNIPER_GUN",
       "recordId": "weapon_sniper_gun_4",
@@ -1683,8 +1735,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 8 个额外投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 8 个额外投射物，每个造成 5（15% 范围）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1714,8 +1766,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_THUNDER_SWORD",
       "recordId": "weapon_thunder_sword_3",
@@ -1727,8 +1779,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 2 个减速投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 2 个减速投射物，每个造成 1（100% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -1758,8 +1810,8 @@
     },
     {
       "group": "extra-projectiles",
-      "status": "partial-static-decode",
-      "impactScope": "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+      "status": "decoded-static-parameters",
+      "impactScope": "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
       "kind": "weapon",
       "nameKey": "WEAPON_THUNDER_SWORD",
       "recordId": "weapon_thunder_sword_4",
@@ -1771,8 +1823,8 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时产生 4 个减速投射物；投射物伤害参数待解码",
-      "hasPendingDisplay": true,
+      "displayText": "命中时产生 4 个减速投射物，每个造成 1（100% 元素伤害）点伤害",
+      "hasPendingDisplay": false,
       "effectParameters": {},
       "relatedResources": {
         "weapon_stats": {
@@ -2888,6 +2940,27 @@
       "subEffects": []
     },
     {
+      "group": "shop-lock",
+      "status": "decoded-static-parameters",
+      "impactScope": "角色的商店锁定限制由移除选项和禁用锁定两条记录相互印证。",
+      "kind": "character",
+      "nameKey": "CHARACTER_GANGSTER",
+      "recordId": "character_gangster",
+      "resourcePath": "res://dlcs/dlc_1/characters/gangster/effects/gangster_effect_0c.tres",
+      "effectKey": "lock",
+      "textKey": "[EMPTY]",
+      "scriptPath": "res://items/global/effect.gd",
+      "value": 0,
+      "chance": null,
+      "customKey": "remove_shop_items",
+      "customArgs": "[  ]",
+      "displayText": "商店移除锁定选项",
+      "hasPendingDisplay": false,
+      "effectParameters": {},
+      "relatedResources": {},
+      "subEffects": []
+    },
+    {
       "group": "slow-zone",
       "status": "pending-runtime-decode",
       "impactScope": "减速区域的伤害覆盖和走位收益；区域幅度、持续时间、触发频率尚未由静态主资源证明。",
@@ -2902,7 +2975,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -2923,7 +2996,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -2944,7 +3017,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -2965,7 +3038,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -2986,7 +3059,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -3007,7 +3080,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -3028,7 +3101,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "命中时生成减速区域；减速幅度和持续时间待解码",
+      "displayText": "投射物周围的敌人减速，减速幅度和持续时间待解码",
       "hasPendingDisplay": true,
       "effectParameters": {},
       "relatedResources": {},
@@ -3286,7 +3359,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "地雷",
+      "displayText": "地雷每 12 秒生成一次，造成 10（100% 工程学）点伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": 12
@@ -3393,7 +3466,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "医疗炮塔",
+      "displayText": "医疗炮塔每次恢复 3 生命（5% 工程学），间隔 120帧 (2.00秒)",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -3439,7 +3512,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "激光炮塔",
+      "displayText": "激光炮塔伤害 20，激光炮塔间隔 40帧 (0.67秒)，缩放 125% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -3485,7 +3558,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "爆炸炮塔",
+      "displayText": "爆炸炮塔伤害 25，爆炸炮塔间隔 40帧 (0.67秒)，缩放 150% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -3531,7 +3604,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "炮塔",
+      "displayText": "炮塔伤害 10，炮塔间隔 32帧 (0.53秒)，缩放 80% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -3577,7 +3650,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "泰勒",
+      "displayText": "泰勒伤害 12，泰勒间隔 120帧 (2.00秒)，缩放 90% 工程学，90% 元素伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -3833,7 +3906,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "地雷",
+      "displayText": "地雷每 12 秒生成一次，造成 10（100% 工程学）点伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": 12
@@ -3879,7 +3952,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "地雷",
+      "displayText": "地雷每 9 秒生成一次，造成 10（100% 工程学）点伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": 9
@@ -3925,7 +3998,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "地雷",
+      "displayText": "地雷每 6 秒生成一次，造成 10（100% 工程学）点伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": 6
@@ -3971,7 +4044,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "地雷",
+      "displayText": "地雷每 3 秒生成一次，造成 10（100% 工程学）点伤害",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": 3
@@ -4057,7 +4130,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "激光炮塔",
+      "displayText": "激光炮塔伤害 20，激光炮塔间隔 40帧 (0.67秒)，缩放 125% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -4103,7 +4176,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "爆炸炮塔",
+      "displayText": "爆炸炮塔伤害 25，爆炸炮塔间隔 40帧 (0.67秒)，缩放 150% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -4149,7 +4222,7 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[  ]",
-      "displayText": "炮塔",
+      "displayText": "炮塔伤害 10，炮塔间隔 32帧 (0.53秒)，缩放 80% 工程学",
       "hasPendingDisplay": false,
       "effectParameters": {
         "spawn_cooldown": -1
@@ -4277,30 +4350,9 @@
       "subEffects": []
     },
     {
-      "group": "unclassified-runtime-effect",
-      "status": "pending-runtime-decode",
-      "impactScope": "图鉴仍明确标注待解码的官方特殊效果；已记录静态入口，但具体运行时参数尚未可靠分类。",
-      "kind": "character",
-      "nameKey": "CHARACTER_GANGSTER",
-      "recordId": "character_gangster",
-      "resourcePath": "res://dlcs/dlc_1/characters/gangster/effects/gangster_effect_0c.tres",
-      "effectKey": "lock",
-      "textKey": "[EMPTY]",
-      "scriptPath": "res://items/global/effect.gd",
-      "value": 0,
-      "chance": null,
-      "customKey": "remove_shop_items",
-      "customArgs": "[  ]",
-      "displayText": "官方特殊效果；具体参数待解码",
-      "hasPendingDisplay": true,
-      "effectParameters": {},
-      "relatedResources": {},
-      "subEffects": []
-    },
-    {
-      "group": "unclassified-runtime-effect",
-      "status": "pending-runtime-decode",
-      "impactScope": "图鉴仍明确标注待解码的官方特殊效果；已记录静态入口，但具体运行时参数尚未可靠分类。",
+      "group": "weapon-slow",
+      "status": "partial-static-decode",
+      "impactScope": "命中减速的缩放属性来自武器效果资源。减速幅度与持续时间待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_PARTICLE_ACCELERATOR",
       "recordId": "weapon_particle_accelerator_3",
@@ -4312,16 +4364,18 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[ SubResource( 1 ) ]",
-      "displayText": "命中时减速敌人，缩放属性待解码（效果等级 +1）",
-      "hasPendingDisplay": true,
-      "effectParameters": {},
+      "displayText": "命中时减速敌人，随工程学提高（效果等级 +1）",
+      "hasPendingDisplay": false,
+      "effectParameters": {
+        "scalingStat": "stat_engineering"
+      },
       "relatedResources": {},
       "subEffects": []
     },
     {
-      "group": "unclassified-runtime-effect",
-      "status": "pending-runtime-decode",
-      "impactScope": "图鉴仍明确标注待解码的官方特殊效果；已记录静态入口，但具体运行时参数尚未可靠分类。",
+      "group": "weapon-slow",
+      "status": "partial-static-decode",
+      "impactScope": "命中减速的缩放属性来自武器效果资源。减速幅度与持续时间待校验。",
       "kind": "weapon",
       "nameKey": "WEAPON_PARTICLE_ACCELERATOR",
       "recordId": "weapon_particle_accelerator_4",
@@ -4333,9 +4387,11 @@
       "chance": null,
       "customKey": null,
       "customArgs": "[ SubResource( 1 ) ]",
-      "displayText": "命中时减速敌人，缩放属性待解码（效果等级 +2）",
-      "hasPendingDisplay": true,
-      "effectParameters": {},
+      "displayText": "命中时减速敌人，随工程学提高（效果等级 +2）",
+      "hasPendingDisplay": false,
+      "effectParameters": {
+        "scalingStat": "stat_engineering"
+      },
       "relatedResources": {},
       "subEffects": []
     }

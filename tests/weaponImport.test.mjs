@@ -4,11 +4,13 @@ import { framesToSeconds, FRAMES_PER_SECOND } from "../src/calculator.js";
 import { weaponRecordToSimulator } from "../src/weaponImport.js";
 import { calculateWeaponDamage, normalizeWeapon } from "../src/calculator.js";
 import { DEFAULT_STATS } from "../src/calculator.js";
+import { calculateScenarioDps } from "../src/scenarioCalculator.js";
+import { SCALING_FIELD_SCHEMAS, WEAPON_FIELD_SCHEMAS, validateNumberValue } from "../src/fieldSchema.js";
 import { calculatorWeaponFromRecord } from "../src/strategyGenerator/index.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../data/official-catalog.json", import.meta.url), "utf8"));
 const weapons = catalog.records.filter((r) => r.kind === "weapon");
-// 与 app.js 的 findCatalogWeaponRecord 一致：取最低阶级作为代表（同一 nameKey 可能有多个阶级）。
+// 单阶示例取最低阶，完整验算覆盖每条记录。
 const byKey = {};
 for (const w of weapons) {
   if (!byKey[w.nameKey] || (w.tier ?? 0) < (byKey[w.nameKey].tier ?? 0)) byKey[w.nameKey] = w;
@@ -116,4 +118,52 @@ for (const key of ["WEAPON_SMG", "WEAPON_SPEAR", "WEAPON_CHAIN_GUN", "WEAPON_BLU
   console.log(`[F5] 突变敏感性：2 帧武器舍入偏差 ${(deviation * 100).toFixed(1)}%（>5%，旧 bug 可被捕获）`);
 }
 
-console.log("weaponImport (R1 冷却单位 + F5 完整帧精度) tests passed");
+// 直接从目录算预期值，避免导入和攻略共用错误的转换仍然通过。
+const dimensions = {
+  "stat_melee_damage": "meleeDamage",
+  "stat_ranged_damage": "rangedDamage",
+  "stat_elemental_damage": "elementalDamage",
+  "stat_engineering": "engineering",
+  "stat_max_hp": "maxHp",
+  "stat_attack_speed": "attackSpeed",
+  "stat_range": "range",
+  "stat_curse": "curse",
+  "stat_luck": "luck",
+  "stat_lifesteal": "lifeSteal",
+  "stat_levels": "level",
+  "stat_speed": "speed",
+  "stat_dodge": "dodge",
+  "stat_harvesting": "harvesting",
+  "stat_armor": "armor"
+};
+const panel = Object.fromEntries(Object.values(dimensions).map((key, i) => [key, 2 * i + 3]));
+assert.equal(weapons.length, 258);
+for (const record of weapons) {
+  const { damage, scalingStats } = record.stats;
+  const expected = scalingStats.reduce((sum, { stat, value }) => sum + panel[dimensions[stat]] * value, damage);
+  for (const convert of [weaponRecordToSimulator, calculatorWeaponFromRecord]) {
+    const weapon = convert(record);
+    const result = calculateWeaponDamage(panel, weapon);
+    assert.ok(Math.abs(result.scaledDamage.raw - expected) < 1e-7, record.id);
+    assert.equal(weapon.unsupportedScaling, undefined, record.id);
+    for (const { stat, value } of scalingStats) {
+      const adjusted = { ...panel, [dimensions[stat]]: panel[dimensions[stat]] + 1 };
+      const delta = calculateWeaponDamage(adjusted, weapon).scaledDamage.raw - expected;
+      assert.ok(Math.abs(delta - value) < 1e-7, `${record.id} ${stat}`);
+    }
+    for (const [group, values] of [[WEAPON_FIELD_SCHEMAS, weapon], [SCALING_FIELD_SCHEMAS, weapon.scaling]]) {
+      for (const schema of Object.values(group)) {
+        assert.ok(validateNumberValue(values[schema.key], schema).ok, `${record.id} ${schema.key}`);
+      }
+    }
+  }
+}
+const sickle = weaponRecordToSimulator(byKey.WEAPON_SICKLE);
+assert.equal(calculateScenarioDps({}, sickle).conditionalDamageBonusPercent, 6);
+assert.equal(calculateScenarioDps({}, { ...sickle, lowHealthUptimePercent: 0 }).conditionalDamageBonusPercent, 0);
+const shield = weaponRecordToSimulator(byKey.WEAPON_SPIKY_SHIELD);
+assert.equal(calculateWeaponDamage({ armor: 20 }, shield).dps, 51.5);
+const trident = weaponRecordToSimulator(byKey.WEAPON_TRIDENT);
+assert.equal(calculateScenarioDps({}, trident, "boss").totalDps.toFixed(3), "42.642");
+assert.deepEqual(weaponRecordToSimulator({ stats: { scalingStats: [{ stat: "future_stat", value: 1 }] } }).unsupportedScaling, ["future_stat"]);
+console.log("weaponImport tests passed");

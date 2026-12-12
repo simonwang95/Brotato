@@ -76,6 +76,18 @@ export const STAT_LABELS = {
   dodge_cap: "闪避上限",
   min_weapon_tier: "最低武器阶级",
   no_ranged_weapons: "不能持有远程武器",
+  no_melee_weapons: "不能持有近战武器",
+  stat_crit_damage: "暴击伤害",
+  piercing_damage: "贯通伤害",
+  common_item: "普通物品",
+  legendary_item: "传奇物品",
+  different_item: "物品",
+  duplicate_item: "重复物品或武器",
+  item_bait: "诱饵",
+  materials: "材料",
+  fog_visibility: "噩梦难度迷雾可视度",
+  living_enemy: "存活的敌人",
+  burning_enemy: "燃烧的敌人",
   stat_damage: "总伤害",
   stat_levels: "角色等级",
   enemy_speed: "敌人移速",
@@ -98,6 +110,7 @@ export const PERCENT_STATS = new Set([
 ]);
 
 export const EFFECT_TEXT_LABELS = {
+  EFFECT_DEAL_DMG_WHEN_HEAL: "治疗时对随机敌人",
   EFFECT_DEAL_DMG_WHEN_DEATH: "击杀敌人时",
   EFFECT_DEAL_DMG_WHEN_DODGE: "闪避敌人攻击时",
   EFFECT_DEAL_DMG_WHEN_PICKUP_GOLD: "拾取材料时",
@@ -203,6 +216,7 @@ export const BINARY_EFFECT_KEYS = new Set([
   "beast_master_effect",
   "die_in_one_hit",
   "no_ranged_weapons",
+  "no_melee_weapons",
 ]);
 
 export const UNLOCK_CHARACTER_ID_ALIASES = {

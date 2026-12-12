@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
 import { CHARACTER_GUIDES, ITEMS, WEAPONS } from "../src/strategyData/index.js";
 import { ITEM_EFFECTS } from "../src/scenarioData.js";
+import { readChineseNameLookup, manualChineseName } from "./extract-official-localization.mjs";
 
 const defaultInstallDir = join(
   homedir(),
@@ -90,6 +91,32 @@ const { text, loaded } = loadPackageText(packagePaths);
 if (!loaded.length) {
   console.error(`No Brotato packages found under: ${installDir}`);
   process.exit(1);
+}
+
+// 词串扫描只覆盖历史别名。实际页面使用的名称必须与同一目录键的翻译一致。
+const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
+const published = JSON.parse(readFileSync("data/official-localization.json", "utf8"));
+const lookups = loaded.map(readChineseNameLookup);
+const keys = new Map(catalog.records.map((record) => [record.nameKey, record.kind]));
+let direct = 0;
+let manual = 0;
+const mismatches = [...keys].filter(([key, kind]) => {
+  const actual = published.entries[key];
+  if (!actual?.cnName || actual.kind !== kind) return true;
+  const translation = lookups.map((lookup) => lookup(key)).find(Boolean);
+  if (translation) {
+    if (actual.cnName.trim() !== translation.trim()) return true;
+    direct++;
+    return false;
+  }
+  if (actual.source !== "manual-override" || actual.cnName !== manualChineseName(key)) return true;
+  manual++;
+  return false;
+});
+console.log(`Chinese names by catalog key: ${direct} direct, ${manual} manual overrides, ${mismatches.length} mismatched.`);
+if (mismatches.length) {
+  console.error("Name keys with mismatched translations:", mismatches.map(([key]) => key).join(", "));
+  if (!process.argv.includes("--warn")) process.exitCode = 2;
 }
 
 const results = verifyTerms(text, collectTerms());

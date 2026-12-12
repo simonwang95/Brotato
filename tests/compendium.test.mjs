@@ -21,6 +21,15 @@ function catalogEffectLines(entry) {
 }
 
 assert.equal(compendium.characters.length, 65, "character compendium should include official-only records and the maintained Giant gap");
+const traitsFor = (id) => compendium.characters.find((r) => r.id === id).traits.join(" ");
+for (const entry of compendium.characters.filter((r) => r.officialFound)) {
+  assert.equal(entry.cnName, localization.entries[entry.nameKey].cnName.trim());
+  assert.doesNotMatch(entry.traits.join(" "), /[a-z]+_[a-z0-9_]+|materials|\[EMPTY\]/i);
+}
+assert.match(traitsFor("ranger"), /起始武器：手枪 T1.*不能持有近战武器/);
+assert.match(traitsFor("wildling"), /最高武器阶级：T2/);
+assert.match(traitsFor("demon"), /50% 的材料.*13 点换 1 点最大生命/);
+assert.match(traitsFor("cyborg"), /100% 的远程伤害.*1 点换 2 点工程学/);
 assert.equal(compendium.weapons.length, 79, "weapon compendium should group all official weapons");
 assert.equal(compendium.items.length, 244, "item compendium should group all official items");
 assert.ok(
@@ -46,7 +55,7 @@ assert.ok(
   const harpoon = compendium.weapons.find((entry) => entry.nameKey === "WEAPON_HARPOON_GUN");
   assert.ok(
     harpoon?.tierEffectLines.includes(
-      "T2 命中时生成减速区域；减速幅度和持续时间待解码",
+      "T2 投射物周围的敌人减速，减速幅度和持续时间待解码",
     ),
     "Harpoon Gun should explain its slow-zone mechanic without exposing effect_slow_in_zone",
   );
@@ -261,7 +270,7 @@ assert.ok(
   );
   const turret = compendium.items.find((entry) => entry.nameKey === "ITEM_TURRET");
   assert.ok(
-    turret?.detailedAttributes.includes("T1 炮塔"),
+    turret?.detailedAttributes.some((line) => /炮塔伤害 10.*32帧.*80% 工程学/.test(line)),
     "Turret should expose localized structure attributes",
   );
 }

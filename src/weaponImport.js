@@ -1,4 +1,4 @@
-import { DEFAULT_WEAPON, framesToSeconds } from "./calculator.js";
+import { DEFAULT_WEAPON, SCALING_STATS, framesToSeconds } from "./calculator.js";
 
 // 把官方目录武器记录映射到模拟器武器状态（P1-7：从图鉴/攻略带入官方武器参数）。
 //
@@ -12,28 +12,34 @@ import { DEFAULT_WEAPON, framesToSeconds } from "./calculator.js";
 // 也显示完整精度，保证所见即所算；计算层（calculator/strategyGenerator）保持原值。
 export function weaponRecordToSimulator(record) {
   const s = record.stats ?? {};
-  const r2 = (x) => Math.round(x * 100) / 100;
+  const percent = (x) => Number((x * 100).toFixed(8));
   const weapon = structuredClone(DEFAULT_WEAPON);
   weapon.quantity = 1;
   weapon.baseDamage = s.damage ?? weapon.baseDamage;
   weapon.cooldown = framesToSeconds(s.cooldown ?? 60);
   weapon.hitsPerAttack = s.nb_projectiles ?? 1;
-  weapon.critChance = r2((s.crit_chance ?? 0) * 100);
+  weapon.critChance = percent(s.crit_chance ?? 0);
   weapon.critMultiplier = s.crit_damage ?? weapon.critMultiplier;
   weapon.piercing = s.piercing ?? 0;
-  weapon.piercingDamageMultiplier = r2(1 - (s.piercing_dmg_reduction ?? 0.5));
+  weapon.piercingDamageMultiplier = Math.max(0, 1 - (s.piercing_dmg_reduction ?? 0.5));
   weapon.bounces = s.bounce ?? 0;
-  weapon.bounceDamageMultiplier = r2(1 - (s.bounce_dmg_reduction ?? 0.5));
-  // 缩放先全部归零再按记录覆盖：官方武器只声明它实际拥有的缩放维度，
-  // 未声明的维度应为 0（而非沿用 DEFAULT_WEAPON 的默认值，如默认近战缩放 80），
-  // 否则链枪（仅远程+工程缩放）会错误显示 80% 近战缩放。
-  weapon.scaling = { meleeDamage: 0, rangedDamage: 0, elementalDamage: 0, engineering: 0 };
-  (s.scalingStats ?? []).forEach((entry) => {
-    const value = r2((entry.value ?? 0) * 100);
-    if (entry.stat === "stat_melee_damage") weapon.scaling.meleeDamage = value;
-    else if (entry.stat === "stat_ranged_damage") weapon.scaling.rangedDamage = value;
-    else if (entry.stat === "stat_elemental_damage") weapon.scaling.elementalDamage = value;
-    else if (entry.stat === "stat_engineering") weapon.scaling.engineering = value;
-  });
+  weapon.bounceDamageMultiplier = Math.max(0, 1 - (s.bounce_dmg_reduction ?? 0.5));
+  weapon.explosionTargets = s.explosion_targets ?? 0;
+  weapon.explosionDamageMultiplier = s.explosion_damage_multiplier ?? 1;
+  const bonus = (key) => (record.effects ?? [])
+    .filter((effect) => effect.key === key && effect.value > 0)
+    .reduce((total, effect) => total + Number(effect.value), 0);
+  weapon.bossDamagePercent = bonus("damage_against_bosses");
+  weapon.highHealthDamagePercent = bonus("bonus_damage_against_targets_above_hp");
+  weapon.lowHealthDamagePercent = bonus("bonus_damage_against_targets_below_hp");
+  // 以线性掉血时的阈值占比初始化，实际覆盖率可在模拟器独立调整。
+  const lowHealth = record.effects?.find((e) => e.key === "bonus_damage_against_targets_below_hp");
+  weapon.lowHealthUptimePercent = lowHealth?.effectParameters?.value2 ?? 0;
+  weapon.scaling.meleeDamage = 0;
+  for (const { stat, value } of s.scalingStats ?? []) {
+    const key = SCALING_STATS[stat];
+    if (Object.hasOwn(weapon.scaling, key)) weapon.scaling[key] += percent(value);
+    else (weapon.unsupportedScaling ??= []).push(stat);
+  }
   return weapon;
 }

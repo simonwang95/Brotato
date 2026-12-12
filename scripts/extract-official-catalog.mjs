@@ -287,8 +287,12 @@ function parseEffectDetail(path, block, resources, seen = new Set()) {
     permStatsOnly: getBoolean(resourceBlock, "perm_stats_only"),
   };
 
+  const scalingStat = getString(resourceBlock, "scaling_stat");
+  const toStat = getString(resourceBlock, "to_stat");
   const effectParameters = {
-    ...parseNumberFields(resourceBlock, RELATED_NUMBER_FIELDS),
+    ...(scalingStat ? { scalingStat } : {}),
+    ...(toStat ? { toStat } : {}),
+    ...parseNumberFields(resourceBlock, [...RELATED_NUMBER_FIELDS, "pct_converted", "to_value"]),
     ...parseBooleanFields(resourceBlock, RELATED_BOOLEAN_FIELDS),
   };
   if (Object.keys(effectParameters).length) effect.effectParameters = effectParameters;

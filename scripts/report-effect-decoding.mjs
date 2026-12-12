@@ -40,8 +40,8 @@ const groups = [
   {
     id: "burning",
     status: "partial-static-decode",
-    impactScope: "燃烧入口和元素路线评分；触发率、跳数、持续时间和传播触发链仍需从运行时脚本确认。",
-    matches: (effect) => /burning_effect/.test(effect.scriptPath ?? ""),
+    impactScope: "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
+    matches: (effect) => /burning_effect|item_exploding_and_burn_effect/.test(effect.scriptPath ?? ""),
   },
   {
     id: "slow-zone",
@@ -51,8 +51,9 @@ const groups = [
   },
   {
     id: "extra-projectiles",
-    status: "partial-static-decode",
-    impactScope: "额外投射物/闪电/减速投射物的覆盖评分；子投射物伤害、命中率和触发频率未硬编码。",
+    status: (effect) => Number.isFinite(effect.value) && Number.isFinite(effect.relatedResources?.weapon_stats?.damage)
+      && effect.relatedResources.weapon_stats.scalingStats?.length ? "decoded-static-parameters" : "partial-static-decode",
+    impactScope: "数量、单发伤害与缩放来自关联资源。额外命中率和连续触发频率未计入固定 DPS。",
     matches: (effect) => /projectiles_on_hit_effect/.test(effect.scriptPath ?? ""),
   },
   {
@@ -79,9 +80,22 @@ const groups = [
       /weapon_effect_with_sub_effect|effect_with_sub_effects/.test(effect.scriptPath ?? ""),
   },
   {
+    id: "shop-lock",
+    status: "decoded-static-parameters",
+    impactScope: "角色的商店锁定限制由移除选项和禁用锁定两条记录相互印证。",
+    matches: (effect) => effect.key === "lock" && effect.customKey === "remove_shop_items",
+  },
+  {
+    id: "weapon-slow",
+    status: (effect) => effect.effectParameters?.scalingStat ? "partial-static-decode" : "pending-runtime-decode",
+    impactScope: "命中减速的缩放属性来自武器效果资源。减速幅度与持续时间待校验。",
+    matches: (effect) => /weapon_slow_on_hit_effect/.test(effect.scriptPath ?? ""),
+  },
+  {
     id: "break-on-hit",
-    status: "pending-runtime-decode",
-    impactScope: "命中时的武器破损机制；触发概率和破损结果仍需从运行时脚本确认。",
+    status: (effect) => Number.isFinite(effect.value) && Number.isFinite(effect.effectParameters?.value2)
+      ? "decoded-static-parameters" : "pending-runtime-decode",
+    impactScope: "每次命中的破损概率和掉落材料来自双值资源与官方中文模板。未估计整波损耗或材料收益。",
     matches: (effect) => effect.key === "break_on_hit",
   },
   {

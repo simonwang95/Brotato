@@ -10,7 +10,7 @@ const decoding = existsSync(decodingPath)
   : { records: [] };
 const compendium = buildCompendium(catalog, localization, unlocks);
 const internalArtifactPattern =
-  /\.gd\b|res:\/\/|\b(?:effect|item|stat|enemy|weapon)_[a-z0-9_]+\b|\[EMPTY\]|未解析|官方自定义收益|未知属性/i;
+  /\.gd\b|res:\/\/|[a-z]+_[a-z0-9_]+|\[EMPTY\]|未解析|官方自定义收益|未知属性/i;
 
 const issues = [];
 let renderedLineCount = 0;
@@ -51,11 +51,12 @@ for (const catalogRecord of catalog.records ?? []) {
 }
 
 for (const [kind, entries] of [
+  ["character", compendium.characters],
   ["weapon", compendium.weapons],
   ["item", compendium.items],
 ]) {
   for (const entry of entries) {
-    const lines = [...(entry.detailedAttributes ?? []), ...(entry.tierEffectLines ?? [])];
+    const lines = [...(entry.traits ?? []), ...(entry.detailedAttributes ?? []), ...(entry.tierEffectLines ?? [])];
     renderedLineCount += lines.length;
 
     for (const line of lines) {
@@ -70,7 +71,7 @@ for (const [kind, entries] of [
 }
 
 console.log("Brotato compendium effect verification");
-console.log(`Checked ${compendium.weapons.length} weapons and ${compendium.items.length} items.`);
+console.log(`Checked ${compendium.characters.length} characters, ${compendium.weapons.length} weapons and ${compendium.items.length} items.`);
 console.log(`Checked ${renderedLineCount} rendered attribute/effect lines.`);
 console.log(`Checked ${decoding.records?.length ?? 0} effect decoding manifest entries.`);
 

@@ -1,3 +1,4 @@
+import { SCALING_FIELD_SCHEMAS } from "../fieldSchema.js";
 import { formatSetBonusEffects } from "../compendium/index.js";
 import { DECODE_STATUS_LABELS, EVIDENCE_LEVELS, TIER_LABELS } from "../strategyGenerator/index.js";
 import { escapeHtml, renderList, renderPills } from "../renderUtils.js";
@@ -13,9 +14,9 @@ export function formatNumber(value, digits = 2) {
   });
 }
 
-export function compendiumDetailHref(kind, query) {
+export function compendiumDetailHref(kind, query, nameKey) {
   const tab = kind === "weapon" ? "weapons" : kind === "character" ? "characters" : "items";
-  return `#compendium/${tab}?q=${encodeURIComponent(query)}`;
+  return `#compendium/${tab}?q=${encodeURIComponent(query)}${nameKey ? `&id=${encodeURIComponent(nameKey)}` : ""}`;
 }
 
 export function firstOfficialImagePath(official) {
@@ -101,7 +102,7 @@ export function renderGuideEntryImage(kind, official, label, query = label) {
   const imagePath = firstOfficialImagePath(official);
   if (imagePath) {
     return `
-      <a class="guide-entry-thumb" href="${escapeHtml(compendiumDetailHref(kind, query))}" aria-label="在图鉴中查看 ${escapeHtml(label)}">
+      <a class="guide-entry-thumb" href="${escapeHtml(compendiumDetailHref(kind, query, official?.nameKey))}" aria-label="在图鉴中查看 ${escapeHtml(label)}">
         <img src="${escapeHtml(imagePath)}" alt="" aria-hidden="true" loading="lazy" />
       </a>
     `;
@@ -112,7 +113,7 @@ export function renderGuideEntryImage(kind, official, label, query = label) {
 
 export function renderGuideCatalogLink(kind, title, cnName, subtitle, official) {
   const query = cnName || title;
-  const href = compendiumDetailHref(kind, query);
+  const href = compendiumDetailHref(kind, query, official?.nameKey);
   return `
     <div class="guide-card-title">
       ${renderGuideEntryImage(kind, official, `${cnName || title} ${title}`, query)}
@@ -207,7 +208,21 @@ export function renderSetBonusBlock(entry) {
     .join("");
 }
 
-export function renderCatalogCompendiumCard(entry, kindLabel) {
+export function renderWeaponImport(records, source, preferredTier) {
+  const tiers = (records ?? []).filter((r) => r.stats && Number.isInteger(r.tier)).sort((a, b) => a.tier - b.tier);
+  if (!tiers.length) return "<small>缺少官方武器参数，暂时无法带入。</small>";
+  const selected = tiers.find((r) => r.tier === preferredTier) ?? tiers[0];
+  const options = tiers.map((r) =>
+    `<option value="${escapeHtml(r.id)}"${r === selected ? " selected" : ""}>T${r.tier + 1}</option>`
+  ).join("");
+  return `<div class="weapon-import">
+    <label>带入阶级 <select>${options}</select></label>
+    <button type="button" class="${source}-import" data-import-weapon="${escapeHtml(selected.nameKey)}">带入模拟器</button>
+    ${source === "guide" && preferredTier != null ? `<small>评分使用 T${Number(preferredTier) + 1}</small>` : ""}
+  </div>`;
+}
+
+export function renderCatalogCompendiumCard(entry, kindLabel, preferredTier) {
   const tags = [
     entry.strategyType,
     ...entry.strategyTags,
@@ -247,7 +262,7 @@ export function renderCatalogCompendiumCard(entry, kindLabel) {
           <div><dt>功能说明</dt><dd>${escapeHtml(entry.strategyStatNote || "待补策略说明")}</dd></div>
         </dl>
       </details>
-      ${kindLabel === "武器" ? `<button type="button" class="compendium-import" data-import-weapon="${escapeHtml(entry.nameKey)}">带入模拟器</button>` : ""}
+      ${kindLabel === "武器" ? renderWeaponImport(entry.weaponRecords, "compendium", preferredTier) : ""}
     </article>
   `;
 }
@@ -319,10 +334,9 @@ export function renderEvidenceLegend() {
 export function breakdownRows(result) {
   const rows = [
     ["基础伤害", result.scaledDamage.baseDamage],
-    ["近战缩放贡献", result.scaledDamage.scalingParts.meleeDamage],
-    ["远程缩放贡献", result.scaledDamage.scalingParts.rangedDamage],
-    ["元素缩放贡献", result.scaledDamage.scalingParts.elementalDamage],
-    ["工程缩放贡献", result.scaledDamage.scalingParts.engineering],
+    ...Object.entries(result.scaledDamage.scalingParts)
+      .filter(([key]) => result.weapon.scaling[key] !== 0)
+      .map(([key, value]) => [SCALING_FIELD_SCHEMAS[key].label.replace(" %", "贡献"), value]),
     ["缩放后伤害", result.scaledDamage.raw],
     ["总伤害倍率", result.damageMultiplier],
     ["总暴击率", result.totalCritChance * 100],
@@ -359,6 +373,7 @@ export function scenarioRows(result) {
   const rows = [
     ["场景", result.scenario.name],
     ["原始武器 DPS", result.rawScenarioWeaponDps ?? result.scenarioWeaponDps],
+    ["条件伤害加成", result.conditionalDamageBonusPercent / 100, "percent"],
     ["护甲后倍率", result.enemyArmorMultiplier ?? 1, "multiplier"],
     ["溢出伤害损失", result.overflowLoss ?? 0, "percent"],
     ["走位命中损失", result.positioningHitLoss ?? 0, "percent"],

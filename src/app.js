@@ -11,11 +11,8 @@ import {
   getAvailableItemEffects,
   getAvailableScenarios,
 } from "./scenarioData.js";
-import { buildCompendium, formatSetBonusEffects } from "./compendium/index.js";
+import { buildCompendium, characterNameKey, findCharacterRecord } from "./compendium/index.js";
 import {
-  DECODE_STATUS_LABELS,
-  EVIDENCE_LEVELS,
-  TIER_LABELS,
   generateStrategyGuide,
   getAvailableCharacters,
   getAvailableDangerLevels,
@@ -34,7 +31,7 @@ import {
   buildShareHash,
   parseShareHash,
 } from "./statePersistence.js";
-import { escapeHtml, metric, metricDelta, renderList, renderPills } from "./renderUtils.js";
+import { escapeHtml, metric, metricDelta, renderList } from "./renderUtils.js";
 import { readImageDimensions } from "./imageValidation.js";
 import {
   COMBAT_CONTEXT_FIELD_SCHEMAS,
@@ -44,6 +41,7 @@ import {
   WEAPON_FIELD_SCHEMAS,
   labelMap,
   validateNumberValue,
+  toNumeric,
 } from "./fieldSchema.js";
 import {
   validateOfficialCatalog,
@@ -57,7 +55,7 @@ import { parseJsonFromText } from "./textParse.js";
 // 标签统一来自 fieldSchema 注册表，保证 UI 文案与约束同源（P1-3）。
 import { findCharacterIdByName, normalizeParsedSimulatorData, parseOcrStatsFromText } from "./ui/simulatorParse.js";
 import { OCR_MAX_FILE_BYTES, fileLooksLikeAcceptedImage, prepareScreenshot } from "./ui/ocrAdapter.js";
-import { breakdownRows, compendiumDetailHref, formatNumber, renderCandidateBadges, renderCandidateGroup, renderCatalogCompendiumCard, renderCharacterCompendiumCard, renderDecodeStatus, renderEvidenceLegend, renderGuideCatalogLink, renderPriorityList, renderRecommendationBreakdown, scenarioRows } from "./ui/render.js";
+import { breakdownRows, compendiumDetailHref, formatNumber, renderCandidateBadges, renderCandidateGroup, renderCatalogCompendiumCard, renderCharacterCompendiumCard, renderDecodeStatus, renderEvidenceLegend, renderGuideCatalogLink, renderPriorityList, renderRecommendationBreakdown, renderWeaponImport, scenarioRows } from "./ui/render.js";
 
 const statLabels = labelMap(STAT_FIELD_SCHEMAS);
 const combatContextLabels = labelMap(COMBAT_CONTEXT_FIELD_SCHEMAS);
@@ -73,6 +71,10 @@ const ADVANCED_WEAPON_KEYS = [
   "bounceDamageMultiplier",
   "explosionTargets",
   "explosionDamageMultiplier",
+  "bossDamagePercent",
+  "highHealthDamagePercent",
+  "lowHealthDamagePercent",
+  "lowHealthUptimePercent",
 ];
 
 // 高级场景参数分组（基础模式隐藏，高级模式按组折叠展示）
@@ -117,24 +119,23 @@ const state = {
   simulatorCharacter: "ranger",
   // 模拟器基础/高级模式：基础模式隐藏高级武器参数与高级场景参数
   simulatorMode: "basic",
-  // 从攻略/图鉴带入的官方武器来源说明
-  simulatorWeaponSource: "",
   officialCatalog: null,
-  catalogLoadState: "loading",
+  catalogLoadState: "idle",
   catalogLoadError: "",
   officialLocalization: null,
-  localizationLoadState: "loading",
+  localizationLoadState: "idle",
   localizationLoadError: "",
   officialUnlocks: null,
-  unlocksLoadState: "loading",
+  unlocksLoadState: "idle",
   unlocksLoadError: "",
   officialEffectDecoding: null,
-  effectDecodingLoadState: "loading",
+  effectDecodingLoadState: "idle",
   effectDecodingLoadError: "",
   activePage: "guide",
   compendiumPage: "overview",
   compendiumTab: "characters",
   compendiumSearch: "",
+  compendiumTarget: "",
   compendiumSearchDraft: "",
   // 图鉴分页：首批渲染数量，"加载更多"逐步增加
   compendiumVisibleCount: 24,
@@ -209,12 +210,13 @@ function createNumberField({ label, value, schema, fieldId, onInput }) {
   }
 
   input.addEventListener("input", () => {
-    const result = validateNumberValue(input.value, schema);
+    const result = validateNumberValue(input.value === "" ? "" : input.valueAsNumber, schema);
     if (result.ok) {
       input.classList.remove("invalid");
       errorEl.hidden = true;
       errorEl.textContent = "";
       delete state.invalidFields[fieldId];
+      if (fieldId.startsWith("weapon:") || fieldId.startsWith("scaling:")) clearWeaponSource();
       onInput(result.value);
     } else {
       // 非法输入：保留原输入并明确报错，不写入 state，停止对应计算（P1-3）。
@@ -287,6 +289,7 @@ function renderWeaponFields() {
       label: weaponLabels.name,
       value: state.weapon.name,
       onInput: (value) => {
+        clearWeaponSource();
         state.weapon.name = value;
         renderResults();
       },
@@ -315,7 +318,7 @@ function renderWeaponFields() {
     const advDetail = document.createElement("details");
     advDetail.className = "sim-advanced-group";
     const summary = document.createElement("summary");
-    summary.textContent = "高级武器参数（穿透 / 弹射 / 爆炸 / 缩放）";
+    summary.textContent = "高级武器参数（穿透 / 弹射 / 爆炸 / 条件伤害 / 缩放）";
     const advFields = document.createElement("div");
     advFields.className = "fields";
 
@@ -403,8 +406,8 @@ function renderScenarioFields() {
   root.append(scenarioField, itemEffectField);
 
   // 高级场景参数：基础模式隐藏；高级模式按燃烧 / 诅咒 / 结构物等分组折叠展示
+  clearInvalidFields("context:");
   if (state.simulatorMode === "advanced") {
-    clearInvalidFields("context:");
     COMBAT_CONTEXT_GROUPS.forEach((group) => {
       const detail = document.createElement("details");
       detail.className = "sim-advanced-group";
@@ -463,26 +466,51 @@ function restoreSimulatorDefaults() {
   state.scenarioId = "normalWave";
   state.itemEffectId = "none";
   state.combatContext = { ...DEFAULT_COMBAT_CONTEXT };
-  state.simulatorWeaponSource = "";
   state.invalidFields = {};
   announceTo("calc-live-status", "已恢复默认参数");
   renderSimulator();
 }
 
-// 显示从图鉴/攻略带入的官方武器来源说明
+function clearWeaponSource() {
+  delete state.weapon.recordId;
+  renderWeaponSource();
+}
+
 function renderWeaponSource() {
   const el = $("#sim-weapon-source");
-  if (!el) return;
-  if (state.simulatorWeaponSource) {
-    el.textContent = state.simulatorWeaponSource;
-    el.hidden = false;
-  } else {
-    el.hidden = true;
+  const record = state.officialCatalog?.records.find((r) =>
+    r.kind === "weapon" && r.id === state.weapon.recordId);
+  let message = "";
+  if (record) {
+    const original = weaponRecordToSimulator(record);
+    const changed = [...Object.keys(WEAPON_FIELD_SCHEMAS)].some((k) => original[k] !== state.weapon[k])
+      || DAMAGE_TYPES.some((k) => original.scaling[k] !== state.weapon.scaling[k]);
+    const loc = state.officialLocalization?.entries?.[record.nameKey];
+    const name = loc ? `${loc.cnName}（${loc.enName}）` : record.nameKey;
+    const missing = original.unsupportedScaling?.length ? `，未计入的缩放项有 ${original.unsupportedScaling.join("、")}` : "";
+    const estimate = original.lowHealthDamagePercent ? "，低生命命中占比默认按阈值估计，可在高级参数调整" : "";
+    const secondary = record.effects?.some((e) => e.relatedResources?.weapon_stats || e.relatedResources?.burning_data || e.key === "bonus_current_health_damage")
+      ? "，未自动计入附带触发伤害" : "";
+    message = `${changed ? "参数已修改，原始武器" : "已带入官方武器参数"}：${name} T${record.tier + 1}${missing}${estimate}${secondary}`;
   }
+  el.textContent = message;
+  el.hidden = !message;
+}
+
+function renderMode() {
+  document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
+    const active = btn.dataset.simMode === state.simulatorMode;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  $("#sim-mode-hint").textContent = state.simulatorMode === "advanced"
+    ? "高级模式可调整武器缩放、条件伤害和战斗场景参数。"
+    : "基础模式隐藏高级输入，已设置的参数仍参与计算。";
 }
 
 // 渲染模拟器全部输入与结果（基础/高级模式切换、恢复默认、带入武器后调用）
 function renderSimulator() {
+  renderMode();
   renderStatFields();
   renderWeaponFields();
   renderScenarioFields();
@@ -490,15 +518,6 @@ function renderSimulator() {
   renderRoundingModeControl();
   renderWeaponSource();
   renderResults();
-}
-
-// 按 nameKey 查找官方目录武器记录（取最低阶级作为代表）
-function findCatalogWeaponRecord(nameKey) {
-  const records = state.officialCatalog?.records ?? [];
-  const matches = records.filter((r) => r.kind === "weapon" && r.nameKey === nameKey);
-  if (!matches.length) return null;
-  matches.sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0));
-  return matches[0];
 }
 
 // 从图鉴/攻略把官方武器带入模拟器，并显示来源
@@ -509,33 +528,17 @@ function importWeaponToSimulator(record) {
   const locEntry = state.officialLocalization?.entries?.[record.nameKey];
   weapon.name = locEntry ? `${locEntry.cnName}（${locEntry.enName}）` : record.nameKey;
   state.weapon = weapon;
-  state.simulatorWeaponSource = `已带入官方武器参数：${weapon.name}`;
-  announceTo("calc-live-status", state.simulatorWeaponSource);
-  // 高级武器参数（穿透/弹射/缩放）需要高级模式才可见
-  if (state.simulatorMode !== "advanced") {
-    state.simulatorMode = "advanced";
-    document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.simMode === "advanced");
-    });
-  }
+  weapon.recordId = record.id;
+  state.simulatorMode = "advanced";
+  state.activePage = "simulator";
   window.location.hash = "#simulator";
   render();
+  announceTo("calc-live-status", $("#sim-weapon-source").textContent);
 }
 
-// 切换基础 / 高级模式：只改变哪些高级输入可见，不改变当前值
 function setSimulatorMode(mode) {
   state.simulatorMode = mode;
-  document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.simMode === mode);
-  });
   announceTo("calc-live-status", mode === "advanced" ? "已切换到高级模式" : "已切换到基础模式");
-  const hint = $("#sim-mode-hint");
-  if (hint) {
-    hint.textContent =
-      mode === "advanced"
-        ? "高级模式显示高级武器参数与分组的高级场景参数（默认折叠，展开保留当前值）。"
-        : "基础模式只保留核心输入；高级参数默认折叠，展开后保留当前值。";
-  }
   renderSimulator();
 }
 
@@ -575,6 +578,8 @@ function matchesCompendiumSearch(row, query) {
     row.name,
     row.enName,
     row.cnName,
+    row.alias,
+    row.strategyEntry?.cnName,
     row.archetype,
     row.nameKey,
     row.summary,
@@ -647,6 +652,7 @@ function renderCompendiumTabs() {
 }
 
 function applyCompendiumSearch() {
+  state.compendiumTarget = "";
   state.compendiumSearch = state.compendiumSearchDraft.trim();
   state.compendiumVisibleCount = 24;
   renderCompendium();
@@ -655,6 +661,7 @@ function applyCompendiumSearch() {
 }
 
 function clearCompendiumSearchState() {
+  state.compendiumTarget = "";
   state.compendiumSearch = "";
   state.compendiumSearchDraft = "";
   const searchInput = $("#compendium-search");
@@ -675,70 +682,36 @@ function syncCompendiumHash() {
 }
 
 function parseCompendiumHash(hash) {
-  // P2-1：用 URLSearchParams 解析图鉴 hash。
-  // 旧实现直接对原始 query 调 decodeURIComponent，畸形百分号编码（如 #...?q=%E0%A4%A）
-  // 会抛 URIError 并阻断初始化；URLSearchParams 按 form-urlencoded 规范把坏编码替换为
-  // U+FFFD 而不抛错，外层再包 try/catch 回退到安全默认值。
-  const match = hash.match(/^#compendium\/([^?]+)/);
-  const tabId = match?.[1];
-  let search;
-  const queryIndex = hash.indexOf("?");
-  if (queryIndex !== -1) {
-    try {
-      search = new URLSearchParams(hash.slice(queryIndex + 1)).get("q") ?? undefined;
-    } catch {
-      search = undefined;
-    }
-  }
-  return { tabId, search };
+  const boundary = hash.indexOf("?");
+  const path = boundary < 0 ? hash : hash.slice(0, boundary);
+  const query = boundary < 0 ? "" : hash.slice(boundary + 1);
+  const params = new URLSearchParams(query);
+  const target = params.get("id") ?? "";
+  return {
+    tabId: path.match(/^#compendium\/(.+)$/)?.[1],
+    search: params.get("q") ?? "",
+    target: /^(CHARACTER|WEAPON|ITEM)_[A-Z0-9_]+$/.test(target) ? target : "",
+  };
 }
 
 function syncCompendiumRoute() {
-  const previousTab = state.compendiumTab;
-  let tabId;
-  let search;
-  try {
-    ({ tabId, search } = parseCompendiumHash(window.location.hash));
-  } catch {
-    // 任何解析异常都回退到安全默认：总览页、无搜索词。
-    tabId = undefined;
-    search = undefined;
+  const { tabId, search, target } = parseCompendiumHash(location.hash);
+  state.compendiumTarget = target;
+  if (target) {
+    state.compendiumDlcFilter = "all";
+    state.compendiumTierFilter = "all";
+    state.compendiumUnlockFilter = "all";
   }
-
   if (compendiumTabIds.includes(tabId)) {
     state.compendiumPage = "detail";
-    const tabChanged = previousTab !== tabId;
     state.compendiumTab = tabId;
-    if (tabChanged) state.compendiumVisibleCount = 24;
-    if (search !== undefined) {
-      state.compendiumSearch = search;
-      state.compendiumSearchDraft = search;
-      const searchInput = $("#compendium-search");
-      if (searchInput) searchInput.value = search;
-    } else {
-      // URL 是搜索词的唯一事实源：URL 无 q 时清空内存搜索词（含 localStorage 草稿恢复的值）
-      clearCompendiumSearchState();
-    }
+    state.compendiumVisibleCount = 24;
+    state.compendiumSearch = search;
+    state.compendiumSearchDraft = search;
+    $("#compendium-search").value = search;
   } else if (window.location.hash === "#compendium") {
     state.compendiumPage = "overview";
   }
-}
-
-function syncAppRoute() {
-  if (!window.location.hash) {
-    window.history.replaceState(null, "", "#guide");
-  }
-
-  state.activePage = routePageFromHash(window.location.hash);
-  if (!pageIds.includes(state.activePage)) state.activePage = "compendium";
-  if (state.activePage === "compendium") {
-    syncCompendiumRoute();
-  }
-
-  renderPageShell();
-  renderActivePageContent();
-  renderScreenshotParseOutput();
-  scheduleDraftSave();
 }
 
 function renderCompendiumOverview(compendium) {
@@ -760,12 +733,23 @@ function renderCompendiumOverview(compendium) {
   return `
     <div class="compendium-summary">
       <strong>图鉴总览</strong>
+      <span>版本 ${escapeHtml(state.officialCatalog.sourceMetadata?.productVersion ?? "待核对")}</span>
       <span>角色 ${escapeHtml(String(compendium.characters.length))}</span>
       <span>武器 ${escapeHtml(String(compendium.weapons.length))}</span>
       <span>物品 ${escapeHtml(String(compendium.items.length))}</span>
     </div>
     <div class="compendium-category-grid">${cards}</div>
   `;
+}
+
+let compendiumCache;
+function currentCompendium() {
+  const { officialCatalog, officialLocalization, officialUnlocks } = state;
+  const sources = [officialCatalog, officialLocalization, officialUnlocks];
+  if (!compendiumCache || sources.some((source, i) => source !== compendiumCache.sources[i])) {
+    compendiumCache = { sources, data: buildCompendium(...sources) };
+  }
+  return compendiumCache.data;
 }
 
 function renderCompendium() {
@@ -790,11 +774,7 @@ function renderCompendium() {
     return;
   }
 
-  const compendium = buildCompendium(
-    state.officialCatalog,
-    state.officialLocalization,
-    state.officialUnlocks,
-  );
+  const compendium = currentCompendium();
   const tabConfig = {
     characters: {
       title: compendiumTabs.characters.title,
@@ -804,7 +784,7 @@ function renderCompendium() {
     weapons: {
       title: compendiumTabs.weapons.title,
       rows: compendium.weapons,
-      render: (entry) => renderCatalogCompendiumCard(entry, "武器"),
+      render: (entry) => renderCatalogCompendiumCard(entry, "武器", Number(state.compendiumTierFilter)),
     },
     items: {
       title: compendiumTabs.items.title,
@@ -825,7 +805,8 @@ function renderCompendium() {
   const kind = state.compendiumTab;
   const query = state.compendiumSearch.trim();
   const filtered = active.rows.filter(
-    (row) => matchesCompendiumSearch(row, query) && matchesCompendiumFilters(row, kind),
+    (row) => (state.compendiumTarget ? row.nameKey === state.compendiumTarget : matchesCompendiumSearch(row, query))
+      && matchesCompendiumFilters(row, kind),
   );
   const visible = filtered.slice(0, state.compendiumVisibleCount);
   const hasMore = filtered.length > visible.length;
@@ -837,7 +818,8 @@ function renderCompendium() {
     </div>
     <div class="compendium-summary">
       <strong>${escapeHtml(active.title)}图鉴</strong>
-      <span>${escapeHtml(String(filtered.length))} / ${escapeHtml(String(active.rows.length))} 条</span>
+      <span data-compendium-count>${escapeHtml(String(filtered.length))} / ${escapeHtml(String(active.rows.length))} 条</span>
+      <span>版本 ${escapeHtml(state.officialCatalog.sourceMetadata?.productVersion ?? "待核对")}</span>
       <span>武器 ${escapeHtml(String(compendium.weapons.length))}，物品 ${escapeHtml(String(compendium.items.length))}，角色 ${escapeHtml(String(compendium.characters.length))}</span>
     </div>
     ${kind !== "characters" ? renderCompendiumFilterBar() : ""}
@@ -863,7 +845,7 @@ function renderCompendium() {
 
 function renderCompendiumFilterBar() {
   const sel = (id, value, options) =>
-    `<select id="${id}" aria-label="${id}">` +
+    `<select id="${id}" aria-label="${options[0][1]}">` +
     options.map(([v, label]) => `<option value="${v}"${v === value ? " selected" : ""}>${label}</option>`).join("") +
     `</select>`;
   return `
@@ -879,7 +861,6 @@ function renderCompendiumFilterBar() {
         ["1", "T2"],
         ["2", "T3"],
         ["3", "T4"],
-        ["4", "T5"],
       ])}
       ${sel("compendium-filter-unlock", state.compendiumUnlockFilter, [
         ["all", "全部解锁状态"],
@@ -903,7 +884,7 @@ function renderStrategyControls() {
     ...getAvailableCharacters().map((character) => {
       const option = document.createElement("option");
       option.value = character.id;
-      option.textContent = `${character.name}（${character.cnHint}）${character.catalogStatus === "audited-catalog-gap" ? " [待核验目录缺口]" : ""}`;
+      option.textContent = `${character.name}（${localizedHint(character)}）${character.catalogStatus === "audited-catalog-gap" ? " [待核验目录缺口]" : ""}`;
       return option;
     }),
   );
@@ -968,7 +949,7 @@ function renderSimulatorCharacterControl() {
     ...getAvailableCharacters().map((character) => {
       const option = document.createElement("option");
       option.value = character.id;
-      option.textContent = `${character.name}（${character.cnHint}）${character.catalogStatus === "audited-catalog-gap" ? " [待核验目录缺口]" : ""}`;
+      option.textContent = `${character.name}（${localizedHint(character)}）${character.catalogStatus === "audited-catalog-gap" ? " [待核验目录缺口]" : ""}`;
       return option;
     }),
   );
@@ -982,20 +963,19 @@ function renderRoundingModeControl() {
   roundingSelect.value = state.roundingMode;
 }
 
-function selectedCharacterCompendiumEntry(characterId) {
-  if (state.catalogLoadState !== "loaded" || !state.officialCatalog) return null;
-  const compendium = buildCompendium(
-    state.officialCatalog,
-    state.officialLocalization,
-    state.officialUnlocks,
-  );
-  return compendium.characters.find((character) => character.id === characterId) ?? null;
+function localizedName(nameKey, fallback) {
+  return state.officialLocalization?.entries?.[nameKey]?.cnName?.trim() || fallback;
+}
+
+function localizedHint(character) {
+  const [alias, ...rest] = character.cnHint.split("，");
+  return [localizedName(characterNameKey(character), alias), ...rest].join("，");
 }
 
 function renderGuideCharacterPortrait(character) {
-  const compendiumEntry = selectedCharacterCompendiumEntry(character.id);
-  const label = `${character.name} ${compendiumEntry?.cnName ?? character.cnHint}`;
-  const href = compendiumDetailHref("character", character.name);
+  const compendiumEntry = findCharacterRecord(state.officialCatalog, character);
+  const label = `${character.name} ${localizedHint(character)}`;
+  const href = compendiumDetailHref("character", character.name, characterNameKey(character));
 
   if (compendiumEntry?.imageAssetPath) {
     return `
@@ -1005,7 +985,7 @@ function renderGuideCharacterPortrait(character) {
     `;
   }
 
-  const fallback = (compendiumEntry?.cnName || character.cnHint || character.name || "?").slice(0, 1);
+  const fallback = (localizedHint(character) || character.name || "?").slice(0, 1);
   return `<a class="guide-character-portrait" href="${escapeHtml(href)}" aria-label="在图鉴中查看 ${escapeHtml(label)}"><span aria-hidden="true">${escapeHtml(fallback)}</span></a>`;
 }
 
@@ -1014,7 +994,7 @@ function renderWeaponCard(candidate) {
   return `
     <article class="guide-card tier-${candidate.tier}">
       <div class="guide-card-head">
-        ${renderGuideCatalogLink("weapon", weapon.name, weapon.cnName, {
+        ${renderGuideCatalogLink("weapon", weapon.name, localizedName(official?.nameKey, weapon.cnName), {
           priority,
           type: weapon.type,
         }, official)}
@@ -1027,7 +1007,7 @@ function renderWeaponCard(candidate) {
       <small>解锁：${escapeHtml(weapon.unlock)}</small>
       ${renderOfficialMeta(official)}
       ${renderDecodeStatus(candidate)}
-      ${weapon.officialNameKey ? `<button type="button" class="guide-import" data-import-weapon="${escapeHtml(weapon.officialNameKey)}">带入模拟器</button>` : ""}
+      ${renderWeaponImport(official?.records, "guide", candidate.scoredRecord?.tier)}
     </article>
   `;
 }
@@ -1037,7 +1017,7 @@ function renderItemCard(candidate) {
   return `
     <article class="guide-card tier-${candidate.tier}">
       <div class="guide-card-head">
-        ${renderGuideCatalogLink("item", item.name, item.cnName, {
+        ${renderGuideCatalogLink("item", item.name, localizedName(official?.nameKey, item.cnName), {
           priority,
           type: item.role,
         }, official)}
@@ -1067,8 +1047,9 @@ function renderStrategyGuide() {
   const output = $("#strategy-output");
   // P2-1：各官方数据文件的载入状态以纯文本展示（renderList 会转义，不能内嵌按钮 HTML）。
   const dataStatusNotes = [
+    "场景评分取角色目标区间中点，未给目标的属性按 0 计算。带入武器时保留模拟器当前面板与场景。",
     state.catalogLoadState === "loaded" && state.officialCatalog
-      ? `官方目录已载入：${state.officialCatalog.summary.total} 条记录，原版 ${state.officialCatalog.summary.byPackage.base} 条，深海魔怪 ${state.officialCatalog.summary.byPackage.abyssalTerrors} 条。`
+      ? `官方目录已载入（${state.officialCatalog.sourceMetadata?.productVersion ?? "版本待核对"}）：${state.officialCatalog.summary.total} 条记录，原版 ${state.officialCatalog.summary.byPackage.base} 条，深海魔怪 ${state.officialCatalog.summary.byPackage.abyssalTerrors} 条。`
       : state.catalogLoadState === "error"
         ? `官方目录未载入${state.catalogLoadError ? `（${state.catalogLoadError}）` : ""}：攻略使用手写数据。`
         : "官方目录载入中；未载入时，攻略仍使用手写数据。",
@@ -1085,7 +1066,7 @@ function renderStrategyGuide() {
       ${renderGuideCharacterPortrait(guide.character)}
       <div>
         <p class="eyebrow">${escapeHtml(guide.mode.label)}</p>
-        <h3><a href="${escapeHtml(compendiumDetailHref("character", guide.character.name))}">${escapeHtml(guide.character.name)}</a> <span>${escapeHtml(guide.character.cnHint)}</span></h3>
+        <h3><a href="${escapeHtml(compendiumDetailHref("character", guide.character.name, characterNameKey(guide.character)))}">${escapeHtml(guide.character.name)}</a> <span>${escapeHtml(localizedHint(guide.character))}</span></h3>
         <p>${escapeHtml(guide.character.summary)}</p>
       </div>
       <div class="unlock-box">
@@ -1314,7 +1295,7 @@ function applyParsedSimulatorData(parsed) {
   if (parsed.stats && typeof parsed.stats === "object") {
     Object.keys(STAT_FIELD_SCHEMAS).forEach((key) => {
       if (parsed.stats[key] !== undefined) {
-        const result = validateNumberValue(parsed.stats[key], STAT_FIELD_SCHEMAS[key]);
+        const result = validateNumberValue(toNumeric(parsed.stats[key]), STAT_FIELD_SCHEMAS[key]);
         if (result.ok) {
           state.stats[key] = result.value;
           changed = true;
@@ -1324,13 +1305,14 @@ function applyParsedSimulatorData(parsed) {
   }
 
   if (parsed.weapon && typeof parsed.weapon === "object") {
+    clearWeaponSource();
     if (parsed.weapon.name) {
       state.weapon.name = String(parsed.weapon.name);
       changed = true;
     }
     Object.keys(WEAPON_FIELD_SCHEMAS).forEach((key) => {
       if (parsed.weapon[key] !== undefined) {
-        const result = validateNumberValue(parsed.weapon[key], WEAPON_FIELD_SCHEMAS[key]);
+        const result = validateNumberValue(toNumeric(parsed.weapon[key]), WEAPON_FIELD_SCHEMAS[key]);
         if (result.ok) {
           state.weapon[key] = result.value;
           changed = true;
@@ -1342,7 +1324,7 @@ function applyParsedSimulatorData(parsed) {
       DAMAGE_TYPES.forEach((key) => {
         if (parsed.weapon.scaling[key] !== undefined) {
           const result = validateNumberValue(
-            parsed.weapon.scaling[key],
+            toNumeric(parsed.weapon.scaling[key]),
             SCALING_FIELD_SCHEMAS[key],
           );
           if (result.ok) {
@@ -1357,7 +1339,7 @@ function applyParsedSimulatorData(parsed) {
   if (parsed.itemDelta && typeof parsed.itemDelta === "object") {
     Object.keys(ITEM_DELTA_FIELD_SCHEMAS).forEach((key) => {
       if (parsed.itemDelta[key] !== undefined) {
-        const result = validateNumberValue(parsed.itemDelta[key], ITEM_DELTA_FIELD_SCHEMAS[key]);
+        const result = validateNumberValue(toNumeric(parsed.itemDelta[key]), ITEM_DELTA_FIELD_SCHEMAS[key]);
         if (result.ok) {
           state.itemDelta[key] = result.value;
           changed = true;
@@ -1370,7 +1352,7 @@ function applyParsedSimulatorData(parsed) {
     Object.keys(COMBAT_CONTEXT_FIELD_SCHEMAS).forEach((key) => {
       if (parsed.combatContext[key] !== undefined) {
         const result = validateNumberValue(
-          parsed.combatContext[key],
+          toNumeric(parsed.combatContext[key]),
           COMBAT_CONTEXT_FIELD_SCHEMAS[key],
         );
         if (result.ok) {
@@ -1540,13 +1522,7 @@ async function parseScreenshotUpload() {
       parsed,
     };
 
-    if (applied) {
-      renderStatFields();
-      renderWeaponFields();
-      renderScenarioFields();
-      renderItemFields();
-      renderResults();
-    }
+    if (applied) renderSimulator();
   } catch (error) {
     if (error?.name === "AbortError") {
       // 请求被取消（用户清空或发起了新请求），不覆盖当前状态。
@@ -1643,25 +1619,24 @@ function bindControls() {
   document.addEventListener("click", (event) => {
     const importBtn = event.target.closest("[data-import-weapon]");
     if (!importBtn) return;
-    const record = findCatalogWeaponRecord(importBtn.dataset.importWeapon);
+    const id = importBtn.closest(".weapon-import")?.querySelector("select")?.value;
+    const record = state.officialCatalog?.records.find((r) =>
+      r.kind === "weapon" && r.nameKey === importBtn.dataset.importWeapon && r.id === id);
     if (record) importWeaponToSimulator(record);
   });
 
   $(".compendium-panel").addEventListener("change", (event) => {
     const target = event.target;
-    if (target.id === "compendium-filter-dlc") {
-      state.compendiumDlcFilter = target.value;
-      state.compendiumVisibleCount = 24;
-      renderCompendium();
-    } else if (target.id === "compendium-filter-tier") {
-      state.compendiumTierFilter = target.value;
-      state.compendiumVisibleCount = 24;
-      renderCompendium();
-    } else if (target.id === "compendium-filter-unlock") {
-      state.compendiumUnlockFilter = target.value;
-      state.compendiumVisibleCount = 24;
-      renderCompendium();
+    if (!target.id.startsWith("compendium-filter-")) return;
+    if (state.compendiumTarget) {
+      state.compendiumTarget = "";
+      syncCompendiumHash();
     }
+    if (target.id === "compendium-filter-dlc") state.compendiumDlcFilter = target.value;
+    if (target.id === "compendium-filter-tier") state.compendiumTierFilter = target.value;
+    if (target.id === "compendium-filter-unlock") state.compendiumUnlockFilter = target.value;
+    state.compendiumVisibleCount = 24;
+    renderCompendium();
     scheduleDraftSave();
   });
 
@@ -1676,7 +1651,17 @@ function bindControls() {
     }
   });
 
-  window.addEventListener("hashchange", syncAppRoute);
+  window.addEventListener("hashchange", navigate);
+  window.addEventListener("pagehide", flushDraftSave);
+  $("#sim-apply-share").addEventListener("click", () => {
+    if (!preview || $("#sim-apply-share").hidden) return;
+    if (!saveDraft(state)) {
+      $("#sim-share-message").textContent = "本地存储不可用，未能保存。";
+      return;
+    }
+    finishPreview();
+    announceTo("calc-live-status", "已保存分享配置");
+  });
 
   $("#rounding-mode").addEventListener("change", (event) => {
     state.roundingMode = event.target.value;
@@ -1716,65 +1701,25 @@ function bindControls() {
   $("#load-example").addEventListener("click", () => {
     pushUndo();
     state.stats = {
-      maxHp: 65,
-      hpRegen: 0,
-      lifeSteal: 8,
-      armor: 8,
-      dodge: 15,
-      damagePercent: 40,
-      attackSpeed: 60,
-      critChance: 15,
-      meleeDamage: 0,
-      rangedDamage: 45,
-      elementalDamage: 0,
-      engineering: 0,
-      speed: 18,
-      harvesting: 80,
-      luck: 180,
+      ...DEFAULT_STATS,
+      maxHp: 65, lifeSteal: 8, armor: 8, dodge: 15, damagePercent: 40,
+      attackSpeed: 60, critChance: 15, rangedDamage: 45, speed: 18, harvesting: 80, luck: 180,
     };
     state.weapon = {
+      ...DEFAULT_WEAPON,
       name: "Slingshot 示例",
       quantity: 6,
       baseDamage: 18,
       cooldown: 0.85,
-      hitsPerAttack: 1,
-      piercing: 0,
-      piercingDamageMultiplier: 0.5,
       bounces: 2,
-      bounceDamageMultiplier: 0.5,
-      explosionTargets: 0,
-      explosionDamageMultiplier: 1,
       critChance: 3,
-      critMultiplier: 2,
-      scaling: {
-        meleeDamage: 0,
-        rangedDamage: 80,
-        elementalDamage: 0,
-        engineering: 0,
-      },
+      scaling: { ...DEFAULT_WEAPON.scaling, meleeDamage: 0, rangedDamage: 80 },
     };
-    state.itemDelta = {
-      maxHp: 0,
-      hpRegen: 0,
-      lifeSteal: 0,
-      armor: 0,
-      dodge: 0,
-      damagePercent: 0,
-      attackSpeed: 0,
-      critChance: 0,
-      meleeDamage: 0,
-      rangedDamage: 0,
-      elementalDamage: 0,
-      engineering: 0,
-      speed: 0,
-      harvesting: 0,
-      luck: 50,
-    };
+    state.itemDelta = { ...DEFAULT_ITEM_DELTA, luck: 50 };
     state.combatContext = {
       ...DEFAULT_COMBAT_CONTEXT,
       averageEnemyHp: 120,
       positioningHitLoss: 12,
-      burnApplicationChance: 0,
       curseIntensity: 20,
     };
     state.scenarioId = "swarm";
@@ -1816,13 +1761,13 @@ function bindControls() {
   const clearDataBtn = $("#sim-clear-data");
   if (clearDataBtn)
     clearDataBtn.addEventListener("click", () => {
+      finishPreview();
       pushUndo();
       clearDraft();
       resetStateToDefaults();
-      // 用 replaceState 而非 hash 赋值：赋值会异步触发 hashchange → syncAppRoute
-      // 重新排入防抖保存，导致「清除」后存储又被写入默认草稿。
+      // 用 replaceState 避免触发 hashchange，防止清除后
+      // 又把默认草稿写回本地存储。
       window.history.replaceState(null, "", "#simulator");
-      syncAppRoute();
       render();
       // 取消 render 排入的防抖保存，让「清除」后存储真正为空。
       cancelDraftSave();
@@ -1881,18 +1826,16 @@ function renderActivePageContent() {
 
 function render() {
   renderPageShell();
+  ensurePageData();
   renderStrategyControls();
   renderSimulatorCharacterControl();
-  renderRoundingModeControl();
   renderActivePageContent();
-  renderStatFields();
-  renderWeaponFields();
-  renderScenarioFields();
-  renderItemFields();
-  renderWeaponSource();
-  renderScreenshotParseOutput();
-  renderResults();
-  scheduleDraftSave();
+  if (state.activePage === "simulator") {
+    renderSimulator();
+    renderScreenshotParseOutput();
+  } else {
+    scheduleDraftSave();
+  }
 }
 
 // 构建产物会生成 data/manifest.json（逻辑名 -> 内容哈希路径）。
@@ -1901,9 +1844,22 @@ function render() {
 let manifestPromise = null;
 function loadManifest() {
   if (!manifestPromise) {
-    manifestPromise = fetch("/data/manifest.json")
+    const request = fetch("/data/manifest.json", { cache: "no-cache" })
       .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null);
+      .then((manifest) => {
+        const valid = Object.keys(DATASET_VALIDATORS).every((key) => {
+          const path = manifest?.files?.[`official-${key}.json`];
+          return typeof path === "string" && /^\/?data\/official-[\w.-]+\.json$/.test(path);
+        });
+        if (valid) return manifest;
+        if (manifestPromise === request) manifestPromise = null;
+        return null;
+      })
+      .catch(() => {
+        if (manifestPromise === request) manifestPromise = null;
+        return null;
+      });
+    manifestPromise = request;
   }
   return manifestPromise;
 }
@@ -1940,81 +1896,57 @@ function describeLoadError(error) {
   return "未知错误";
 }
 
-async function loadOfficialCatalog() {
-  state.catalogLoadState = "loading";
-  state.catalogLoadError = "";
-  try {
-    state.officialCatalog = await loadDataFile("official-catalog.json", "/data/official-catalog.json");
-    state.catalogLoadState = "loaded";
-  } catch (error) {
-    console.warn("Failed to load official catalog", error);
-    state.officialCatalog = null;
-    state.catalogLoadState = "error";
-    state.catalogLoadError = describeLoadError(error);
-  }
-
-  renderActivePageContent();
-}
-
-async function loadOfficialLocalization() {
-  state.localizationLoadState = "loading";
-  state.localizationLoadError = "";
-  try {
-    state.officialLocalization = await loadDataFile("official-localization.json", "/data/official-localization.json");
-    state.localizationLoadState = "loaded";
-  } catch (error) {
-    console.warn("Failed to load official localization", error);
-    state.officialLocalization = null;
-    state.localizationLoadState = "error";
-    state.localizationLoadError = describeLoadError(error);
-  }
-
-  renderActivePageContent();
-}
-
-async function loadOfficialUnlocks() {
-  state.unlocksLoadState = "loading";
-  state.unlocksLoadError = "";
-  try {
-    state.officialUnlocks = await loadDataFile("official-unlocks.json", "/data/official-unlocks.json");
-    state.unlocksLoadState = "loaded";
-  } catch (error) {
-    console.warn("Failed to load official unlocks", error);
-    state.officialUnlocks = null;
-    state.unlocksLoadState = "error";
-    state.unlocksLoadError = describeLoadError(error);
-  }
-
-  if (state.activePage === "compendium") renderCompendium();
-}
-
-async function loadOfficialEffectDecoding() {
-  state.effectDecodingLoadState = "loading";
-  state.effectDecodingLoadError = "";
-  try {
-    state.officialEffectDecoding = await loadDataFile("official-effect-decoding.json", "/data/official-effect-decoding.json");
-    state.effectDecodingLoadState = "loaded";
-  } catch (error) {
-    console.warn("Failed to load official effect decoding", error);
-    state.officialEffectDecoding = null;
-    state.effectDecodingLoadState = "error";
-    state.effectDecodingLoadError = describeLoadError(error);
-  }
-
-  renderActivePageContent();
-}
-
-// P2-1：重试入口 —— 加载失败后重新执行对应数据集的加载（成功后自动重渲染）。
-const dataLoaders = {
-  catalog: loadOfficialCatalog,
-  localization: loadOfficialLocalization,
-  unlocks: loadOfficialUnlocks,
-  effectDecoding: loadOfficialEffectDecoding,
+const DATASETS = {
+  catalog: ["officialCatalog", "official-catalog.json"],
+  localization: ["officialLocalization", "official-localization.json"],
+  unlocks: ["officialUnlocks", "official-unlocks.json"],
+  effectDecoding: ["officialEffectDecoding", "official-effect-decoding.json"],
 };
 
+function pageDatasets() {
+  if (state.activePage === "compendium") return ["catalog", "localization", "unlocks"];
+  if (state.activePage === "guide") return ["catalog", "localization", "effectDecoding"];
+  return state.weapon.recordId ? ["localization", "catalog"] : ["localization"];
+}
+
+async function loadDataset(key) {
+  const [field, file] = DATASETS[key];
+  state[`${key}LoadState`] = "loading";
+  state[`${key}LoadError`] = "";
+  try {
+    state[field] = await loadDataFile(file, `/data/${file}`);
+    state[`${key}LoadState`] = "loaded";
+  } catch (error) {
+    console.warn(`Failed to load ${file}`, error);
+    state[field] = null;
+    state[`${key}LoadState`] = "error";
+    state[`${key}LoadError`] = describeLoadError(error);
+  }
+  if (key === "localization") {
+    renderStrategyControls();
+    renderSimulatorCharacterControl();
+  }
+  if (state.activePage === "simulator") {
+    renderWeaponSource();
+    return;
+  }
+  const needed = pageDatasets();
+  if (needed.includes(key) && !failedDatasetNames(needed, "loading").length) renderActivePageContent();
+}
+
+function ensurePageData() {
+  for (const key of pageDatasets()) {
+    if (state[`${key}LoadState`] === "idle") loadDataset(key);
+  }
+}
+
 function retryDataLoad(dataset) {
-  const loader = dataLoaders[dataset];
-  if (loader) loader();
+  if (state[`${dataset}LoadState`] !== "error") return;
+  manifestPromise = null;
+  for (const key of Object.keys(DATASETS)) {
+    if (state[`${key}LoadState`] === "error") loadDataset(key);
+  }
+  renderActivePageContent();
 }
 
 // P2-2：屏幕阅读器播报 —— 仅在文本真正变化时更新 live region。
@@ -2096,36 +2028,68 @@ function renderDataRetryRow(datasets) {
   `;
 }
 
-// P2-3：初始状态恢复——URL 分享参数 > localStorage 草稿 > 默认值。
-function restoreInitialState(hashWins = false) {
-  const shared = parseShareHash(window.location.hash);
-  if (shared.ok && shared.draft) {
-    applyDraft(state, shared.draft);
-    return;
-  }
-  const saved = loadDraft();
-  if (!saved.ok || !saved.draft) return;
-  applyDraft(state, saved.draft);
-  if (hashWins) {
-    // URL 明确指示页面时：页面跟随 URL，草稿只提供数值
-    state.activePage = routePageFromHash(window.location.hash);
-    if (!pageIds.includes(state.activePage)) state.activePage = "compendium";
-    // URL 的图鉴 tab/搜索词优先于本地草稿（上面的 applyDraft 可能已覆盖它们）
-    if (state.activePage === "compendium") syncCompendiumRoute();
-  } else if (state.activePage !== "guide") {
-    // 首次打开无 hash：把 hash 同步为草稿所在页面
-    window.history.replaceState(null, "", `#${state.activePage}`);
-  }
+// 分享预览隔离本地草稿。普通渲染、切换链接、后退均不能提交预览。
+let preview = null;
+let draftSaveTimer = 0;
+function draftContent() {
+  const { savedAt, ...draft } = collectDraft(state);
+  return JSON.stringify(draft);
 }
 
-// P2-3：防抖草稿保存——render 后 500ms 写入 localStorage。
-let draftSaveTimer = 0;
+function finishPreview() {
+  if (!preview) return;
+  preview = null;
+  $("#sim-share-preview").hidden = true;
+  if (location.hash.startsWith("#simulator?")) history.replaceState(null, "", "#simulator");
+}
+
+function navigate() {
+  const hash = location.hash;
+  const sharing = hash.startsWith("#simulator?");
+  const leaving = Boolean(preview);
+  if (sharing || leaving) {
+    flushDraftSave();
+    if (preview) {
+      applyDraft(state, preview.base);
+      undoStack.length = preview.undoDepth;
+      preview = null;
+      $("#sim-share-preview").hidden = true;
+    }
+    state.invalidFields = {};
+    if (sharing) {
+      const base = collectDraft(state);
+      const shared = parseShareHash(hash, base);
+      if (shared.ok) applyDraft(state, shared.draft);
+      state.activePage = "simulator";
+      preview = { base, content: draftContent(), undoDepth: undoStack.length };
+      $("#sim-share-preview").hidden = false;
+      $("#sim-apply-share").hidden = !shared.ok;
+      $("#sim-share-message").textContent = !shared.ok
+        ? "分享链接无效，已保留你的配置。"
+        : (shared.errors.length ? "部分参数无效，已保留原值。" : "") +
+          "正在预览分享配置。修改参数或点击保存后会更新本地草稿。";
+    }
+    updateUndoButton();
+  }
+  if (!hash) history.replaceState(null, "", "#guide");
+  state.activePage = routePageFromHash(location.hash);
+  if (state.activePage === "compendium") syncCompendiumRoute();
+  render();
+}
+
+function flushDraftSave() {
+  if (!draftSaveTimer) return;
+  cancelDraftSave();
+  if (!preview) saveDraft(state);
+}
+
 function scheduleDraftSave() {
-  if (draftSaveTimer) return;
-  draftSaveTimer = setTimeout(() => {
-    draftSaveTimer = 0;
-    saveDraft(state);
-  }, 500);
+  if (preview) {
+    if (draftContent() === preview.content) return;
+    finishPreview();
+  }
+  cancelDraftSave();
+  draftSaveTimer = setTimeout(flushDraftSave, 500);
 }
 
 function cancelDraftSave() {
@@ -2141,20 +2105,26 @@ const undoStack = [];
 const UNDO_LIMIT = 20;
 
 function pushUndo() {
-  undoStack.push(collectDraft(state));
-  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  undoStack.push({ draft: collectDraft(state), hash: location.hash });
+  if (undoStack.length > UNDO_LIMIT) {
+    undoStack.shift();
+    if (preview) preview.undoDepth = Math.max(0, preview.undoDepth - 1);
+  }
   updateUndoButton();
 }
 
 function updateUndoButton() {
   const button = $("#sim-undo");
-  if (button) button.disabled = undoStack.length === 0;
+  if (button) button.disabled = undoStack.length <= (preview?.undoDepth ?? 0);
 }
 
 function undoLast() {
   const previous = undoStack.pop();
   if (!previous) return;
-  applyDraft(state, previous);
+  applyDraft(state, previous.draft);
+  const hash = previous.hash.startsWith("#simulator?") ? "#simulator" : previous.hash;
+  history.replaceState(null, "", hash);
+  if (state.activePage === "compendium") syncCompendiumRoute();
   updateUndoButton();
   render();
 }
@@ -2184,7 +2154,6 @@ function resetStateToDefaults() {
   state.strategyPreference = "stable";
   state.simulatorCharacter = "ranger";
   state.simulatorMode = "basic";
-  state.simulatorWeaponSource = "";
   state.invalidFields = {};
 }
 
@@ -2215,12 +2184,10 @@ async function copyTextToClipboard(text) {
 }
 
 bindControls();
-const hadHash = Boolean(window.location.hash);
-syncAppRoute();
-restoreInitialState(hadHash);
-render();
-loadOfficialCatalog();
-loadOfficialLocalization();
-loadOfficialUnlocks();
-loadOfficialEffectDecoding();
+const saved = loadDraft();
+if (saved.ok) {
+  applyDraft(state, saved.draft);
+  if (!location.hash) history.replaceState(null, "", `#${state.activePage}`);
+}
+navigate();
 checkOcrAvailability();

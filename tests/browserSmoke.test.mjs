@@ -251,7 +251,7 @@ async function main() {
     const importNameKey = await importBtn.getAttribute("data-import-weapon");
     assert.ok(importNameKey, "“带入模拟器”按钮应携带官方 nameKey（data-import-weapon）");
 
-    // Node 侧查找官方记录（最低阶级，与 app.js 的 findCatalogWeaponRecord 同源）作为字段期望值。
+    // Node 侧查找官方记录（未指定阶级时默认最低阶）作为字段期望值。
     const catalog = JSON.parse(readFileSync(join(rootDir, "data", "official-catalog.json"), "utf8"));
     const matches = catalog.records.filter((r) => r.kind === "weapon" && r.nameKey === importNameKey);
     assert.ok(matches.length > 0, `官方目录应包含 ${importNameKey} 记录`);
@@ -326,13 +326,13 @@ async function main() {
       { timeout: 15000 },
     );
     for (let i = 0; i < 12; i++) {
-      if ((await page.locator('[data-import-weapon="WEAPON_CHAIN_GUN"]').count()) > 0) break;
+      if ((await page.locator('#compendium-output [data-import-weapon="WEAPON_CHAIN_GUN"]').count()) > 0) break;
       const loadMore = page.locator("[data-compendium-loadmore]");
       if ((await loadMore.count()) === 0) break;
       await loadMore.click();
       await page.waitForTimeout(300);
     }
-    const chainGunBtn = page.locator('[data-import-weapon="WEAPON_CHAIN_GUN"]');
+    const chainGunBtn = page.locator('#compendium-output [data-import-weapon="WEAPON_CHAIN_GUN"]');
     assert.ok((await chainGunBtn.count()) > 0, "武器页应包含链枪卡片（P1-A 显示/计算一致性样本）");
     await chainGunBtn.click();
     await page.waitForTimeout(500);
@@ -626,8 +626,9 @@ async function main() {
       await page.goto(`${base}/index.html?cb=bogus#simulator?c=bogus&m=bogus`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#simulator-character", { timeout: 15000 });
       const charValue = await page.locator("#simulator-character").inputValue();
-      assert.equal(charValue, "ranger", "非法角色参数应回退默认");
-      ok("坏分享参数回退默认");
+      assert.equal(charValue, JSON.parse(stored).simulator.character);
+      assert.equal(await maxHpInput.inputValue(), "150");
+      ok("无效分享保留原草稿");
 
       // 清除数据：localStorage 清空 + 输入恢复默认
       await page.click("#sim-clear-data");
@@ -705,6 +706,187 @@ async function main() {
       const sharedScaling = await page.locator('input[aria-label="远程缩放 %"]').inputValue();
       assert.equal(sharedScaling, "120", "打开分享链接应恢复远程缩放=120");
       ok("分享链接保留武器缩放参数");
+    }
+
+    // 清单请求失败、缓存过期分别验证。503 代替预期内的未发布路径，避免污染全局 404 断言。
+    for (const failure of ["offline", "stale"]) {
+      let requests = 0;
+      const manifestPath = "**/data/manifest.json";
+      const invalidFile = /\/data\/official-[a-z-]+(?:\.stale)?\.json$/;
+      await page.route(invalidFile, (route) => route.fulfill({ status: 503 }));
+      await page.route(manifestPath, async (route) => {
+        requests++;
+        if (requests > 1) return route.continue();
+        if (failure === "offline") return route.fulfill({ status: 503 });
+        const manifest = JSON.parse(readFileSync(join(publicDir, "data", "manifest.json"), "utf8"));
+        for (const name of Object.keys(manifest.files)) manifest.files[name] = "data/" + name.replace(".json", ".stale.json");
+        return route.fulfill({ json: manifest });
+      });
+      await page.goto(`${base}/index.html?fault=${failure}#compendium/weapons`);
+      await page.locator('[data-retry-data="catalog"]').first().click();
+      await page.waitForSelector(".compendium-import");
+      assert.equal(requests, 2);
+      assert.equal(await page.locator(".data-degraded").count(), 0);
+      await page.unroute(manifestPath);
+      await page.unroute(invalidFile);
+      ok(`清单故障 ${failure} 一次重试后恢复目录及本地化`);
+    }
+
+    {
+      const go = (hash) => page.evaluate((target) => { location.hash = target; }, hash);
+      const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem("brotato-lab-draft-v1")));
+      const char = page.locator("#simulator-character");
+      const advanced = page.locator('[data-sim-mode="advanced"]');
+      const damage = page.locator('input[aria-label="基础伤害"]');
+      const source = page.locator("#sim-weapon-source");
+      await page.goto(`${base}/index.html?regression#simulator`);
+      await page.click("#sim-clear-data");
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = async (url) => { window.__share = url; };
+      });
+      for (const [raw, seconds, dps] of [[".5", .5, 40], ["0.5", .5, 40], ["1e-1", .1, 200], ["0.1", .1, 200]]) {
+        await chainCooldown.fill("");
+        await chainCooldown.pressSequentially(raw);
+        assert.equal(await readCurrentDps(), formatPageNumber(dps), raw);
+        await page.waitForFunction((n) =>
+          JSON.parse(localStorage.getItem("brotato-lab-draft-v1"))?.weapon.cooldown === n, seconds);
+        await page.click("#sim-share");
+        const hash = await page.evaluate(() => new URL(window.__share).hash);
+        await chainCooldown.fill("2");
+        await go(hash);
+        await page.waitForSelector("#sim-share-preview");
+        assert.equal(Number(await chainCooldown.inputValue()), seconds);
+        assert.equal((await draft()).weapon.cooldown, 2);
+        await go("#simulator");
+        await page.waitForSelector("#sim-share-preview", { state: "hidden" });
+        assert.equal(Number(await chainCooldown.inputValue()), 2);
+      }
+      ok("小数与科学计数法在计算、保存、分享和返回时一致");
+      await damage.fill("112");
+      await page.reload();
+      await page.waitForSelector("#simulator-character");
+      assert.equal(await damage.inputValue(), "112");
+      await page.goto(`${base}/index.html?invalid#simulator?c=bogus&m=bogus`);
+      await page.waitForSelector("#sim-share-preview");
+      assert.ok(await page.locator("#sim-apply-share").isHidden());
+      assert.equal(await damage.inputValue(), "112");
+      await go("#simulator?c=knight&m=advanced");
+      await page.waitForSelector('[data-sim-mode="advanced"].is-active');
+      assert.equal(await char.inputValue(), "knight");
+      await go("#simulator?c=lucky&m=bogus");
+      await page.waitForFunction(() => document.querySelector("#simulator-character").value === "lucky");
+      assert.equal(await advanced.getAttribute("aria-pressed"), "false");
+      assert.match(await page.textContent("#sim-share-message"), /部分参数无效/);
+      await page.goBack();
+      await page.waitForSelector('[data-sim-mode="advanced"].is-active');
+      await page.goForward();
+      await page.waitForSelector('[data-sim-mode="basic"].is-active');
+      await page.waitForTimeout(600);
+      assert.equal((await draft()).weapon.baseDamage, 112);
+      assert.equal((await draft()).simulator.character, "ranger");
+      await page.click("#sim-apply-share");
+      assert.equal((await draft()).simulator.character, "lucky");
+      assert.equal(await page.evaluate(() => location.hash), "#simulator");
+      await go("#simulator?c=knight&m=advanced");
+      await page.waitForSelector("#sim-share-preview");
+      await damage.fill("101");
+      await page.reload();
+      await page.waitForSelector('[data-sim-mode="advanced"].is-active');
+      assert.equal(await char.inputValue(), "knight");
+      assert.equal(await damage.inputValue(), "101");
+      ok("快速刷新、无效分享、预览间前进后退、编辑及显式保存");
+
+      await page.click("#sim-clear-data");
+      await go("#compendium/weapons?q=Spiky%20Shield");
+      await page.selectOption("#compendium-filter-tier", "3");
+      const shield = page.locator('.compendium-import[data-import-weapon="WEAPON_SPIKY_SHIELD"]');
+      await shield.click();
+      await page.waitForSelector("#sim-weapon-source");
+      assert.equal(await damage.inputValue(), "30");
+      assert.match(await source.innerText(), /T4/);
+      await page.click("#sim-undo");
+      await page.waitForSelector("#compendium-search");
+      assert.equal(await page.evaluate(() => location.hash), "#compendium/weapons?q=Spiky%20Shield");
+      assert.equal(await page.inputValue("#compendium-filter-tier"), "3");
+      await go("#simulator");
+      await page.waitForSelector('[data-sim-mode="basic"].is-active');
+      assert.ok(await source.isHidden());
+      assert.equal(await damage.inputValue(), "20");
+      await advanced.click();
+      await page.reload();
+      await page.waitForSelector('[data-sim-mode="advanced"].is-active');
+      assert.ok(await source.isHidden());
+      ok("T4 筛选带入、撤销后页面与来源同步、高级模式刷新");
+
+      await go("#compendium/weapons?q=Spiky%20Shield");
+      await page.selectOption("#compendium-filter-tier", "0");
+      await shield.click();
+      await page.waitForSelector("#sim-weapon-source");
+      await page.fill('#stats-fields [aria-label="护甲"]', "20");
+      assert.equal(await readCurrentDps(), formatPageNumber(51.5));
+      ok("T1 尖刺盾的 20 点护甲计入 DPS");
+
+      await go("#compendium/weapons");
+      await page.selectOption("#compendium-filter-dlc", "dlc");
+      await go("#guide");
+      await page.selectOption("#strategy-character", "wellRounded");
+      const card = page.locator('.guide-card:has([data-import-weapon="WEAPON_SPEAR"])');
+      await card.locator("h4 a").click();
+      await page.waitForFunction(() => location.hash.includes("id=WEAPON_SPEAR"));
+      await page.waitForSelector('.compendium-import[data-import-weapon="WEAPON_SPEAR"]');
+      assert.equal(await page.locator(".compendium-card").count(), 1);
+      assert.equal(await page.inputValue("#compendium-filter-dlc"), "all");
+      await searchInput.fill("长矛");
+      await searchInput.press("Enter");
+      await page.waitForFunction(() => !location.hash.includes("id="));
+      assert.equal(await page.locator('.compendium-import[data-import-weapon="WEAPON_SPEAR"]').count(), 1);
+      await go("#guide");
+      await card.locator("select").selectOption("weapon_spear_2");
+      await card.locator(".guide-import").click();
+      await page.waitForSelector("#sim-weapon-source");
+      assert.match(await source.innerText(), /Spear.*T2/);
+      await page.reload();
+      await page.waitForSelector("#sim-weapon-source");
+      assert.match(await source.innerText(), /T2/);
+      assert.equal((await draft()).weapon.recordId, "weapon_spear_2");
+      ok("攻略精确定位、解除冲突筛选、兼容别名、按指定阶级带入并刷新");
+    }
+
+    {
+      const fresh = await browser.newPage();
+      try {
+        const datasets = [];
+        fresh.on("request", (request) => {
+          const name = request.url().match(/\/data\/official-([a-z-]+)\./)?.[1];
+          if (name) datasets.push(name);
+        });
+        await fresh.goto(`${base}/index.html?cold#simulator`);
+        await fresh.waitForSelector("#weapon-fields input");
+        await fresh.waitForLoadState("networkidle");
+        assert.deepEqual(datasets, ["localization"]);
+        assert.ok(await fresh.locator("#screenshot-uploader").isHidden());
+        assert.ok(await fresh.locator("#simulator-character").isVisible());
+        const layout = async (width, selector) => {
+          await fresh.setViewportSize({ width, height: 800 });
+          const overflow = await fresh.locator(selector).evaluate((e) =>
+            Math.max(e.scrollWidth - e.clientWidth, document.documentElement.scrollWidth - innerWidth));
+          assert.ok(overflow <= 1, `${selector} 在 ${width}px 溢出 ${overflow}px`);
+        };
+        for (const width of [360, 390, 480]) await layout(width, ".sim-toolbar");
+        await fresh.evaluate(() => {
+          window.guideRenders = 0;
+          new MutationObserver((changes) => { window.guideRenders += changes.length; })
+            .observe(document.querySelector("#strategy-output"), { childList: true });
+          location.hash = "#guide";
+        });
+        await fresh.waitForSelector(".guide-import");
+        assert.equal(await fresh.locator(".guide-import").count(), 8);
+        assert.ok(await fresh.evaluate(() => window.guideRenders <= 2));
+        for (const width of [360, 921, 1024, 1100, 1280]) await layout(width, ".strategy-controls");
+        ok("模拟器按需加载、攻略最多渲染两次、360 至 1280 像素布局");
+      } finally {
+        await fresh.close();
+      }
     }
 
     // --- 错误降级：OCR API 不可用时不应崩溃 ---

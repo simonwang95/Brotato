@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { reportEffectDecoding } from "../scripts/report-effect-decoding.mjs";
 import { formatEffectDetail } from "../src/compendium/index.js";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
@@ -11,14 +12,27 @@ assert.ok(manifest.summary.byGroup["giant-belt"] >= 1);
 assert.ok(manifest.summary.byStatus["pending-runtime-decode"] >= 1);
 assert.equal(
   manifest.summary.byStatus["pending-runtime-decode"],
-  14,
+  7,
   "only effects without a stable static interpretation should remain runtime-pending",
 );
 assert.equal(
-  manifest.summary.byGroup["unclassified-runtime-effect"],
-  3,
+  manifest.summary.byGroup["unclassified-runtime-effect"] ?? 0,
+  0,
   "new pending display effects must be deliberately classified",
 );
+
+assert.deepEqual(reportEffectDecoding({ catalog, catalogPath: manifest.generatedFrom }).effects, manifest);
+const group = (id) => manifest.records.filter((r) => r.group === id);
+assert.deepEqual(group("break-on-hit").map((r) => r.effectParameters.value2), [10, 30, 75, 200]);
+assert.ok(group("break-on-hit").every((r) => r.displayText.includes("1%") && r.status === "decoded-static-parameters"));
+assert.equal(group("extra-projectiles").length, 13);
+assert.ok(group("extra-projectiles").every((r) => /每个造成.*%.*点伤害/.test(r.displayText) && !r.hasPendingDisplay));
+assert.equal(group("weapon-slow").length, 2);
+assert.ok(group("weapon-slow").every((r) => /工程学/.test(r.displayText) && r.status === "partial-static-decode"));
+assert.ok(manifest.records.filter((r) => r.status === "pending-runtime-decode").every((r) => r.group === "slow-zone"));
+const missing = structuredClone(catalog.records.find((r) => r.id === "weapon_brick_1"));
+delete missing.effects.find((e) => e.key === "break_on_hit").effectParameters;
+assert.equal(reportEffectDecoding({ catalog: { records: [missing] } }).effects.records[0].status, "pending-runtime-decode");
 
 for (const record of manifest.records) {
   const catalogRecord = catalog.records.find(

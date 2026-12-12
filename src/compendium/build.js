@@ -153,8 +153,8 @@ export function buildOfficialUnlockText(official, unlockRecord) {
   return "官方目录解锁状态未知。";
 }
 
-export function buildCharacterTraitLines(record) {
-  const lines = (record?.effects ?? []).map(formatEffectDetail);
+export function buildCharacterTraitLines(record, lookup) {
+  const lines = (record?.effects ?? []).map((effect) => formatEffectDetail(effect, lookup));
   return unique(lines.filter(Boolean));
 }
 
@@ -195,7 +195,8 @@ export function summarizeCatalogRecordGroup(nameKey, records, localization, stra
     id: nameKey,
     nameKey,
     enName: localized?.enName ?? strategyEntry?.name ?? nameKey,
-    cnName: localized?.cnName ?? strategyEntry?.cnName ?? "待本地化",
+    cnName: localized?.cnName?.trim() || strategyEntry?.cnName || "待本地化",
+    weaponRecords: records.filter((r) => r.kind === "weapon" && r.stats),
     localizationSource: localized?.source ?? "missing",
     iconResourcePath: firstRecord?.iconResourcePath ?? null,
     expectedImageAssetPath: firstRecord?.expectedImageAssetPath ?? null,
@@ -250,6 +251,13 @@ export function summarizeCatalogRecordGroup(nameKey, records, localization, stra
 
 export function buildCharacterCompendium(catalog, localization, unlocks) {
   const unlockRecords = buildUnlockRecordIndex(unlocks);
+  const byId = new Map((catalog?.records ?? []).map((r) => [r.id, r]));
+  function lookup(id) {
+    const record = byId.get(id);
+    const key = record?.nameKey ?? id.toUpperCase();
+    const name = localization?.entries?.[key]?.cnName?.trim() || displayNameFromNameKey(key);
+    return record?.kind === "weapon" ? `${name} T${record.tier + 1}` : name;
+  }
   const maintainedNameKeys = new Set(Object.values(CHARACTER_GUIDES).map(characterNameKey));
   const officialOnlyCharacters = (catalog?.records ?? [])
     .filter((record) => record.kind === "character" && !maintainedNameKeys.has(record.nameKey))
@@ -271,7 +279,7 @@ export function buildCharacterCompendium(catalog, localization, unlocks) {
         unlockEvidenceStatus: unlockRecord?.extractionStatus ?? "missing",
         unlockEvidenceLines: buildUnlockEvidenceLines(unlockRecord),
         summary: "官方角色目录和中文名已抽取；策略路线与攻略模板仍待维护。",
-        traits: buildCharacterTraitLines(official),
+        traits: buildCharacterTraitLines(official, lookup),
         officialFound: true,
         officialOnly: true,
         sourceLabel: sourceLabel(official.sourcePackage),
@@ -286,14 +294,15 @@ export function buildCharacterCompendium(catalog, localization, unlocks) {
       const { cnName, archetype } = splitChineseHint(character.cnHint);
       const unlockVerified = !/待校验|待补/.test(character.unlock);
       const official = findCharacterRecord(catalog, character);
-      const traits = buildCharacterTraitLines(official);
+      const traits = buildCharacterTraitLines(official, lookup);
       const unlockRecord = unlockRecordForCharacterId(unlockRecords, character.id);
 
       return {
         id: character.id,
         name: character.name,
         nameKey: characterNameKey(character),
-        cnName,
+        cnName: localization?.entries?.[characterNameKey(character)]?.cnName?.trim() || cnName,
+        alias: cnName,
         archetype,
         unlock: character.unlock,
         unlockStatus: unlockVerified ? "已维护条件" : "待补精确条件",

@@ -1,9 +1,22 @@
-export const DAMAGE_TYPES = [
-  "meleeDamage",
-  "rangedDamage",
-  "elementalDamage",
-  "engineering",
-];
+// 官方缩放维度与面板字段共用一份映射。前四项顺序保留旧分享协议。
+export const SCALING_STATS = {
+  stat_melee_damage: "meleeDamage",
+  stat_ranged_damage: "rangedDamage",
+  stat_elemental_damage: "elementalDamage",
+  stat_engineering: "engineering",
+  stat_max_hp: "maxHp",
+  stat_attack_speed: "attackSpeed",
+  stat_range: "range",
+  stat_curse: "curse",
+  stat_luck: "luck",
+  stat_lifesteal: "lifeSteal",
+  stat_levels: "level",
+  stat_speed: "speed",
+  stat_dodge: "dodge",
+  stat_harvesting: "harvesting",
+  stat_armor: "armor",
+};
+export const DAMAGE_TYPES = Object.values(SCALING_STATS);
 
 export const DEFAULT_STATS = {
   maxHp: 0,
@@ -21,6 +34,9 @@ export const DEFAULT_STATS = {
   speed: 0,
   harvesting: 0,
   luck: 0,
+  range: 0,
+  curse: 0,
+  level: 0,
 };
 
 export const DEFAULT_WEAPON = {
@@ -37,13 +53,13 @@ export const DEFAULT_WEAPON = {
   explosionDamageMultiplier: 1,
   bossDamagePercent: 0,
   highHealthDamagePercent: 0,
+  lowHealthDamagePercent: 0,
+  lowHealthUptimePercent: 0,
   critChance: 0,
   critMultiplier: 2,
   scaling: {
+    ...Object.fromEntries(DAMAGE_TYPES.map((key) => [key, 0])),
     meleeDamage: 80,
-    rangedDamage: 0,
-    elementalDamage: 0,
-    engineering: 0,
   },
 };
 
@@ -63,6 +79,9 @@ export const DEFAULT_ITEM_DELTA = {
   speed: 0,
   harvesting: 0,
   luck: 0,
+  range: 0,
+  curse: 0,
+  level: 0,
 };
 
 export function toNumber(value, fallback = 0) {
@@ -143,6 +162,8 @@ export function normalizeWeapon(weapon = {}) {
     ),
     bossDamagePercent: Math.max(0, toNumber(merged.bossDamagePercent)),
     highHealthDamagePercent: Math.max(0, toNumber(merged.highHealthDamagePercent)),
+    lowHealthDamagePercent: Math.max(0, toNumber(merged.lowHealthDamagePercent)),
+    lowHealthUptimePercent: clamp(toNumber(merged.lowHealthUptimePercent), 0, 100),
     critChance: toNumber(merged.critChance),
     critMultiplier: Math.max(1, toNumber(merged.critMultiplier, 2)),
     scaling: Object.fromEntries(
@@ -194,7 +215,7 @@ export function calculateWeaponDamage(stats, weapon, options = {}) {
   const normalizedStats = normalizeStats(stats);
   const normalizedWeapon = normalizeWeapon(weapon);
   const scaledDamage = calculateScaledDamage(normalizedStats, normalizedWeapon);
-  const damageMultiplier = 1 + normalizedStats.damagePercent / 100;
+  const damageMultiplier = Math.max(0, 1 + normalizedStats.damagePercent / 100);
   const rawNonCrit = Math.max(1, scaledDamage.raw * damageMultiplier);
   const nonCritDamage = Math.max(
     1,

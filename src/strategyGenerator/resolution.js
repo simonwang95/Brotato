@@ -246,18 +246,22 @@ export function entryAllowedByOptions(entry, options) {
   return true;
 }
 
-// 已知禁用组（角色 bannedItemGroups 短名）→ 道具标签集合的显式映射。
-// 组名是短名，部分与 stat 标签并不一一对应：
-// - consumable_heal → 裸标签 "consumable"（无 stat_ 前缀）；
-// - melee_and_ranged_damage 的 "melee" 部分是 "melee_damage" 的简写 → stat_melee_damage。
-// 游戏商店按「道具标签集合 == 组标签集合」（精确相等）过滤该角色可购买的道具。
-// 依据：wiki Restricted Items 页记录了游戏实际禁用清单（lifesteal=6、
-// lifesteal_and_hp_regeneration=1、harvesting=5、dodge=4 等），与「标签集合精确相等」
-// 规则逐组吻合；而「含效果键」规则会显著过度禁用（lifesteal 会命中 18 条，
-// 且把仅带负值 hp_regeneration 效果的 Fruit Basket 误判进 HP 再生组）。
+// 先按记录过滤，再汇总可用阶级、价格、套装及场景评分。
+export function allowedWeaponRecords(catalog, plan) {
+  const rules = officialCharacterEffects(plan);
+  const noSlots = rules.some((e) => e.key === "weapon_slot" && e.value === 0);
+  const noMelee = rules.some((e) => e.key === "no_melee_weapons" && e.value > 0);
+  const noRanged = rules.some((e) => e.key === "no_ranged_weapons" && e.value > 0);
+  const min = rules.find((e) => e.key === "min_weapon_tier")?.value ?? -Infinity;
+  const max = rules.find((e) => e.key === "max_weapon_tier")?.value ?? Infinity;
+  return catalog.records.filter((r) => r.kind !== "weapon" || (
+    !noSlots && !(noMelee && r.weaponType === 0) && !(noRanged && r.weaponType === 1)
+    && !(r.tier < min || r.tier > max)
+  ));
+}
+
 export function entryAllowedByCharacter(entry, plan) {
   if (!plan?.officialCharacter) return true;
-  const characterEffects = officialCharacterEffects(plan);
   if (entry.item) {
     const bannedItems = new Set(plan.officialCharacter.bannedItems ?? []);
     const isBanned = entry.official.records.some((record) => bannedItems.has(record.id));
@@ -270,30 +274,14 @@ export function entryAllowedByCharacter(entry, plan) {
     if (inBannedGroup) return false;
     return true;
   }
-  if (!entry.weapon) return true;
-
-  const cannotUseWeapons = characterEffects.some(
-    (effect) => effect.key === "weapon_slot" && Number(effect.value) === 0,
-  );
-  if (cannotUseWeapons) return false;
-
-  const noRangedWeapons = officialCharacterEffects(plan).some(
-    (effect) => effect.key === "no_ranged_weapons" && Number(effect.value) > 0,
-  );
-  if (!noRangedWeapons) return true;
-
-  const weaponTypes = entry.official.records
-    .map((record) => record.weaponType)
-    .filter((weaponType) => Number.isFinite(weaponType));
-  if (weaponTypes.length && !weaponTypes.some((weaponType) => weaponType === 0)) return false;
-
-  return true;
+  return !entry.weapon || entry.official.found;
 }
 
 export function entryText(entry, target) {
   return [
-    target.name,
-    target.cnName,
+    // 自动候选使用稳定的目录键，避免加载本地化后因名称命中关键词而改分。
+    entry.officialCandidate ? entry.official.nameKey : target.name,
+    entry.officialCandidate ? "" : target.cnName,
     target.type,
     target.role,
     entry.priority,

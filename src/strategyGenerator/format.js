@@ -31,16 +31,17 @@ export function formatStatPriorities(statPriority) {
   );
 }
 
-export function adjustWave20Targets(targets, danger) {
+export function adjustedTargetRanges(targets, danger) {
   const survivalStats = new Set(["maxHp", "armor", "dodge", "hpRegen", "lifeSteal", "speed"]);
-  return Object.entries(targets).map(([statId, range]) => {
+  return Object.fromEntries(Object.entries(targets).map(([statId, range]) => {
     const adjustedRange =
       Array.isArray(range) && survivalStats.has(statId)
         ? range.map((value) => Math.round(value * danger.survivabilityMultiplier))
         : range;
-    return formatStatTarget(statId, adjustedRange);
-  });
+    return [statId, adjustedRange];
+  }));
 }
 
-// P1-5：为候选附加证据等级、相对等级与核心/替代/研究分类，
-// 让 UI 能区分高置信核心路线与低置信研究候选，避免单一原始评分显得过度精确。
+export function adjustWave20Targets(targets, danger) {
+  return Object.entries(adjustedTargetRanges(targets, danger)).map(([id, range]) => formatStatTarget(id, range));
+}

@@ -54,8 +54,15 @@ jobs:
             xargs -0 -n1 node --check
           echo "语法检查通过"
 
-      - name: 空白与冲突标记检查
-        run: git diff --check
+      - name: 选择变更基线并检查空白与冲突标记
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA=$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse HEAD)
+          fi
+          git diff --check "$BASE_SHA" HEAD
+          echo "DIFF_BASE=$BASE_SHA" >> "$GITHUB_ENV"
 
       - name: 单元测试
         run: npm test
@@ -67,7 +74,8 @@ jobs:
           npm run verify:effects
           npm run verify:unlocks
           npm run localization:coverage
-          npm run official-data:diff
+          # 允许经审阅的目录更新，无法读取基线或比较失败时阻止合并。
+          node scripts/compare-official-data.mjs --ref "$DIFF_BASE"
 
       - name: 干净构建
         run: npm run build

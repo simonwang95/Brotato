@@ -773,11 +773,11 @@
           "rank": 1
         },
         {
-          "id": "WEAPON_ROCK",
+          "id": "WEAPON_LUTE",
           "rank": 2
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_ROCK",
           "rank": 3
         },
         {
@@ -1477,11 +1477,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_FIGHTING_STICK",
+          "id": "WEAPON_HATCHET",
           "rank": 4
         },
         {
-          "id": "WEAPON_HATCHET",
+          "id": "WEAPON_JAVELIN",
           "rank": 5
         }
       ],
@@ -1543,7 +1543,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_CLAW",
+          "id": "WEAPON_SICKLE",
           "rank": 5
         }
       ],
@@ -1607,7 +1607,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_CLAW",
+          "id": "WEAPON_SICKLE",
           "rank": 5
         }
       ],
@@ -3041,11 +3041,11 @@
           "rank": 1
         },
         {
-          "id": "WEAPON_REVOLVER",
+          "id": "WEAPON_SNIPER_GUN",
           "rank": 2
         },
         {
-          "id": "WEAPON_SNIPER_GUN",
+          "id": "WEAPON_REVOLVER",
           "rank": 3
         },
         {
@@ -3689,11 +3689,11 @@
           "rank": 2
         },
         {
-          "id": "WEAPON_TORCH",
+          "id": "WEAPON_LUTE",
           "rank": 3
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_TORCH",
           "rank": 4
         },
         {
@@ -3751,11 +3751,11 @@
           "rank": 2
         },
         {
-          "id": "WEAPON_TORCH",
+          "id": "WEAPON_LUTE",
           "rank": 3
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_TORCH",
           "rank": 4
         },
         {
@@ -4249,11 +4249,11 @@
           "rank": 2
         },
         {
-          "id": "WEAPON_WAND",
+          "id": "WEAPON_LUTE",
           "rank": 3
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_WAND",
           "rank": 4
         },
         {
@@ -4851,7 +4851,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_HARPOON_GUN",
+          "id": "WEAPON_CROSSBOW",
           "rank": 5
         }
       ],
@@ -5650,11 +5650,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_CACTI_CLUB",
+          "id": "WEAPON_HAMMER",
           "rank": 4
         },
         {
-          "id": "WEAPON_HAMMER",
+          "id": "WEAPON_CACTI_CLUB",
           "rank": 5
         }
       ],
@@ -5723,7 +5723,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_VORPAL_SWORD",
+          "id": "WEAPON_JOUSTING_LANCE",
           "rank": 5
         }
       ],
@@ -5955,11 +5955,11 @@
     "mustInclude": {
       "weapons": [
         {
-          "id": "WEAPON_TORCH",
+          "id": "WEAPON_SPOON",
           "rank": 1
         },
         {
-          "id": "WEAPON_SPOON",
+          "id": "WEAPON_TORCH",
           "rank": 2
         },
         {
@@ -6439,7 +6439,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
+          "id": "WEAPON_LUTE",
           "rank": 5
         }
       ],
@@ -6553,11 +6553,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_TORCH",
+          "id": "WEAPON_LUTE",
           "rank": 4
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_TORCH",
           "rank": 5
         }
       ],
@@ -6791,11 +6791,11 @@
           "rank": 1
         },
         {
-          "id": "WEAPON_MACE",
+          "id": "WEAPON_BRICK",
           "rank": 2
         },
         {
-          "id": "WEAPON_BRICK",
+          "id": "WEAPON_MACE",
           "rank": 3
         },
         {
@@ -7677,11 +7677,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
+          "id": "WEAPON_LUTE",
           "rank": 4
         },
         {
-          "id": "WEAPON_LASER_GUN",
+          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
           "rank": 5
         }
       ],
@@ -7741,11 +7741,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
+          "id": "WEAPON_LUTE",
           "rank": 4
         },
         {
-          "id": "WEAPON_LASER_GUN",
+          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
           "rank": 5
         }
       ],
@@ -7805,11 +7805,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_PLANK",
+          "id": "WEAPON_LUTE",
           "rank": 4
         },
         {
-          "id": "WEAPON_LUTE",
+          "id": "WEAPON_PLANK",
           "rank": 5
         }
       ],
@@ -8067,11 +8067,11 @@
           "rank": 3
         },
         {
-          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
+          "id": "WEAPON_SHARP_TOOTH",
           "rank": 4
         },
         {
-          "id": "WEAPON_HARPOON_GUN",
+          "id": "WEAPON_DOUBLE_BARREL_SHOTGUN",
           "rank": 5
         }
       ],
@@ -8136,7 +8136,7 @@
           "rank": 4
         },
         {
-          "id": "WEAPON_SNIPER_GUN",
+          "id": "WEAPON_CROSSBOW",
           "rank": 5
         }
       ],

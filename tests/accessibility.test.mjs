@@ -84,6 +84,9 @@ const context = await browser.newContext({
   bypassCSP: true,
 });
 const page = await context.newPage();
+// 只模拟本地 OCR 可用状态，验证启用时的键盘路径，不上传文件。
+await page.route("**/api/parse-screenshot", (route) =>
+  route.request().method() === "GET" ? route.fulfill({ json: { enabled: true, mode: "local" } }) : route.abort());
 page.on("pageerror", (error) => {
   failed += 1;
   console.error(`  ✗ pageerror: ${error.message}`);
@@ -171,14 +174,14 @@ await page.waitForSelector(".compendium-card", { timeout: 10000 });
 check(true, "Enter 进入武器图鉴");
 
 // 搜索：Tab 到搜索框，输入不存在的词，结果计数变化
-const beforeCount = await page.locator(".compendium-summary span").first().innerText();
+const beforeCount = await page.locator("[data-compendium-count]").innerText();
 info = await tabTo((i) => i.id === "compendium-search");
 check(Boolean(info), "Tab 可达图鉴搜索框");
 await page.keyboard.type("no-such-entry-xyz");
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
-const afterCount = await page.locator(".compendium-summary span").first().innerText();
-check(beforeCount !== afterCount, "搜索输入改变结果计数", `${beforeCount} -> ${afterCount}`);
+const afterCount = await page.locator("[data-compendium-count]").innerText();
+check(beforeCount !== afterCount && /^0 \/ \d+ 条$/.test(afterCount), "搜索输入改变结果计数", `${beforeCount} -> ${afterCount}`);
 await page.evaluate(() => document.getElementById("compendium-clear-search")?.click());
 await page.waitForTimeout(300);
 

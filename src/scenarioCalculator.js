@@ -88,8 +88,9 @@ export function calculateScenarioHitModel(stats, weapon, scenarioId, options = {
   const bossDamagePercent = scenario.id === "boss" ? normalizedWeapon.bossDamagePercent : 0;
   const highHealthDamageUptime = clamp(scenario.highHealthDamageUptime ?? 0.25, 0, 1);
   const highHealthDamagePercent = normalizedWeapon.highHealthDamagePercent;
-  const conditionalDamageBonusPercent =
-    bossDamagePercent + highHealthDamagePercent * highHealthDamageUptime;
+  const lowHealthDamageUptime = normalizedWeapon.lowHealthUptimePercent / 100;
+  const conditionalDamageBonusPercent = bossDamagePercent + highHealthDamagePercent * highHealthDamageUptime
+    + normalizedWeapon.lowHealthDamagePercent * lowHealthDamageUptime;
   const conditionalDamageMultiplier = 1 + conditionalDamageBonusPercent / 100;
   const delivery = calculateDeliveryModel(
     {
@@ -137,6 +138,7 @@ export function calculateScenarioHitModel(stats, weapon, scenarioId, options = {
     bossDamagePercent,
     highHealthDamagePercent,
     highHealthDamageUptime,
+    lowHealthDamageUptime,
     conditionalDamageBonusPercent,
     conditionalDamageMultiplier,
     piercingExtraHits,
@@ -1016,7 +1018,7 @@ export function calculateStructureDps(stats, scenarioId, options = {}) {
   );
   const attacksPerSecond = context.structureCount / Math.max(0.05, context.structureCooldown);
   const targetMultiplier = Math.min(
-    Math.max(1, context.structureTargets),
+    Math.max(0, context.structureTargets),
     Math.max(1, scenario.averageTargetsInRange),
   );
   const uptime = clamp(context.structureUptime / 100, 0, 1);

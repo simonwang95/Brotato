@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  findOfficialCharacterRecord,
   generateStrategyGuide,
   getAvailableCharacters,
+  getAvailablePreferences,
+  getAvailableUnlockOptions,
+  getAvailableDlcOptions,
   itemMatchesGroup,
   reportWeightChange,
 } from "../src/strategyGenerator/index.js";
+
+import { renderWeaponImport, compendiumDetailHref } from "../src/ui/render.js";
 
 const officialCatalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 
 const TOP_N_BASELINES = {
   "lucky:normal20": {
-    weapons: ["slingshot", "rock", "lute", "pruner", "WEAPON_FLUTE"],
+    weapons: ["slingshot", "lute", "rock", "pruner", "WEAPON_FLUTE"],
     items: [
       "cyberball",
       "sifdsRelic",
@@ -170,7 +176,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "wounded:normal20": {
-    weapons: ["smg", "slingshot", "taser", "WEAPON_TORCH", "WEAPON_DOUBLE_BARREL_SHOTGUN"],
+    weapons: ["smg", "slingshot", "taser", "WEAPON_TORCH", "WEAPON_LUTE"],
     items: [
       "tardigrade",
       "coupon",
@@ -183,7 +189,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "wounded:endless": {
-    weapons: ["smg", "taser", "slingshot", "WEAPON_TORCH", "WEAPON_LUTE"],
+    weapons: ["smg", "taser", "slingshot", "WEAPON_LUTE", "WEAPON_TORCH"],
     items: [
       "babyGecko",
       "coupon",
@@ -203,7 +209,7 @@ const OPTION_BASELINES = [
     characterId: "lucky",
     modeId: "endless",
     options: { preferenceId: "damage" },
-    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_POTATO_THROWER"],
+    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_SHARP_TOOTH"],
     items: [
       "sifdsRelic",
       "babyGecko",
@@ -271,7 +277,7 @@ const OPTION_BASELINES = [
     characterId: "druid",
     modeId: "normal20",
     options: { preferenceId: "elemental" },
-    weapons: ["sickle", "pruner", "wand", "WEAPON_TORCH", "WEAPON_LUTE"],
+    weapons: ["sickle", "pruner", "wand", "WEAPON_LUTE", "WEAPON_TORCH"],
     // Penguin 属 Druid 禁用的 hp_regeneration 组（标签精确相等），不再出现。
     items: [
       "crystal",
@@ -410,9 +416,34 @@ for (const scenario of OPTION_BASELINES) {
   );
 }
 
+const officialLocalization = JSON.parse(readFileSync("data/official-localization.json", "utf8"));
+let imports = 0;
 for (const character of getAvailableCharacters()) {
+  const record = findOfficialCharacterRecord(officialCatalog, character);
+  const rules = new Map(record.effects.map((e) => [e.key, e.value]));
   for (const modeId of ["normal20", "endless"]) {
-    const guide = generateStrategyGuide(character.id, modeId, { officialCatalog });
+    const guide = generateStrategyGuide(character.id, modeId, { officialCatalog, officialLocalization });
+    if (rules.get("weapon_slot") === 0) {
+      assert.equal(guide.allWeaponCandidates.length, 0, character.id);
+    } else {
+      assert.ok(guide.allWeaponCandidates.length, character.id);
+    }
+    for (const { official, scoredRecord } of [...guide.allWeaponCandidates, ...guide.recommendedWeapons]) {
+      assert.ok(official.records.includes(scoredRecord), `${character.id} ${official.nameKey} 评分记录不在可用阶级内`);
+      for (const r of official.records) {
+        if (rules.get("no_melee_weapons")) assert.notEqual(r.weaponType, 0, character.id);
+        if (rules.get("no_ranged_weapons")) assert.notEqual(r.weaponType, 1, character.id);
+        assert.ok(r.tier >= (rules.get("min_weapon_tier") ?? 0), character.id);
+        assert.ok(r.tier <= (rules.get("max_weapon_tier") ?? 3), character.id);
+      }
+    }
+    for (const { weapon, official, scoredRecord } of guide.recommendedWeapons) {
+      const html = renderWeaponImport(official.records, "guide", scoredRecord.tier);
+      assert.ok(html.includes(`value="${scoredRecord.id}" selected`));
+      const href = compendiumDetailHref("weapon", weapon.cnName, official.nameKey);
+      assert.equal(new URLSearchParams(href.split("?")[1]).get("id"), scoredRecord.nameKey);
+      imports++;
+    }
     const candidates = [...guide.recommendedWeapons, ...guide.keyItems];
     for (const candidate of candidates) {
       assert.ok(candidate.recommendationReasons?.length, `${character.id}:${modeId} needs reasons`);
@@ -423,6 +454,29 @@ for (const character of getAvailableCharacters()) {
     }
   }
 }
+
+// 角色限制独立于偏好、DLC、解锁和模式，覆盖原本会在折叠列表出现近战的组合。
+let checkedOptions = 0;
+for (const mode of ["normal20", "endless"]) {
+  for (const { id: preferenceId } of getAvailablePreferences()) {
+    for (const { id: dlcOptionId } of getAvailableDlcOptions()) {
+      for (const { id: unlockOptionId } of getAvailableUnlockOptions()) {
+        const guide = generateStrategyGuide("renegade", mode, {
+          officialCatalog, preferenceId, dlcOptionId, unlockOptionId,
+        });
+        assert.ok(guide.allWeaponCandidates.length);
+        for (const candidate of [...guide.allWeaponCandidates, ...guide.recommendedWeapons]) {
+          assert.equal(candidate.scoredRecord.weaponType, 1);
+          assert.ok(candidate.official.records.every((r) => r.weaponType === 1));
+        }
+        checkedOptions++;
+      }
+    }
+  }
+}
+assert.equal(checkedOptions, 48);
+assert.equal(imports, 978);
+console.log(`[目录] ${imports} 张攻略卡可按评分阶级带入，所有候选均符合角色限制`);
 
 // P1-9 / R4 / F3：全部 64 个官方角色的独立专家基准（fixture 与输出解耦，非循环论证）。
 // 正向（mustInclude）：fixture 中记录的核心候选（含排名）必须出现在输出中，且排名不越界；
@@ -632,7 +686,7 @@ function findBannedViolations(characterId, modeId, candidates, bannedIds) {
 // (2) reportWeightChange 应能列出受影响角色与排序原因（关键评分分量）。
 {
   let breakdownChecked = 0;
-  for (const character of getAvailableCharacters().slice(0, 8)) {
+  for (const character of getAvailableCharacters()) {
     for (const modeId of ["normal20", "endless"]) {
       const guide = generateStrategyGuide(character.id, modeId, { officialCatalog });
       for (const candidate of [...guide.recommendedWeapons, ...guide.keyItems]) {

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validateNumberValue, STAT_FIELD_SCHEMAS } from "../src/fieldSchema.js";
 import { calculateWeaponDamage, normalizeStats, DEFAULT_STATS, DEFAULT_WEAPON } from "../src/calculator.js";
-import { calculateScenarioDps, calculateSurvivalModel } from "../src/scenarioCalculator.js";
+import { OFFICIAL_STAT_TO_PLAN_STAT } from "../src/strategyGenerator/effects.js";
+import { calculateScenarioDps, calculateSurvivalModel, calculateStructureDps } from "../src/scenarioCalculator.js";
 
 const catalog = JSON.parse(readFileSync(new URL("../data/official-catalog.json", import.meta.url), "utf8"));
 
@@ -12,9 +13,9 @@ function collectOfficialNegativeStats() {
   for (const rec of catalog.records) {
     if (rec.kind !== "character") continue;
     for (const eff of rec.effects ?? []) {
-      const m = /^stat_(.+)$/.exec(eff.key ?? "");
-      if (!m) continue;
-      const statKey = m[1];
+      if (!eff.key?.startsWith("stat_") || eff.textKey || eff.customKey) continue;
+      const statKey = OFFICIAL_STAT_TO_PLAN_STAT[eff.key];
+      if (!statKey) continue;
       if (eff.value < 0) {
         negatives[statKey] = Math.min(negatives[statKey] ?? 0, eff.value);
       }
@@ -24,6 +25,11 @@ function collectOfficialNegativeStats() {
 }
 
 const officialNegatives = collectOfficialNegativeStats();
+assert.equal(officialNegatives.damagePercent, -400);
+assert.equal(calculateWeaponDamage({ damagePercent: -400 }, DEFAULT_WEAPON).nonCritDamage, 1);
+assert.equal(calculateStructureDps({}, "normalWave", {
+  combatContext: { structureCount: 1, structureTargets: 0 },
+}).dps, 0);
 
 // R2 验收 1：官方目录中的合法负属性可被面板手动输入接受（validateNumberValue 不拒绝）。
 {

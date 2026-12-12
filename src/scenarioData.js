@@ -167,7 +167,7 @@ export const ITEM_EFFECTS = {
   piggyBank: {
     id: "piggyBank",
     name: "Piggy Bank",
-    cnName: "存钱罐",
+    cnName: "猪猪存钱罐",
     trigger: "startWaveSavings",
     chance: 100,
     baseDamage: 0,

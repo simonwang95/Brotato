@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "sourceMetadata": {
-    "extractorVersion": "brotato-static-extractors@5",
-    "extractedAt": "2026-09-02T18:11:34.246Z",
+    "extractorVersion": "brotato-static-extractors@6",
+    "extractedAt": "2026-12-12T15:14:47.404Z",
     "productVersion": "1.1.12.0.beta-3",
     "productVersionEvidence": "Brotato.app/Contents/Info.plist:CFBundleShortVersionString",
     "packages": [
@@ -3038,7 +3038,12 @@
           "statsModified": [],
           "nbStatScaled": null,
           "statScaled": null,
-          "permStatsOnly": null
+          "permStatsOnly": null,
+          "effectParameters": {
+            "toStat": "stat_engineering",
+            "pct_converted": 100,
+            "to_value": 2
+          }
         },
         {
           "path": "res://items/characters/cyborg/cyborg_effect_2.tres",
@@ -3178,7 +3183,12 @@
           "statsModified": [],
           "nbStatScaled": null,
           "statScaled": null,
-          "permStatsOnly": null
+          "permStatsOnly": null,
+          "effectParameters": {
+            "toStat": "stat_max_hp",
+            "pct_converted": 50,
+            "to_value": 1
+          }
         },
         {
           "path": "res://items/characters/demon/demon_effect_2.tres",
@@ -41187,7 +41197,10 @@
           "statsModified": [],
           "nbStatScaled": null,
           "statScaled": null,
-          "permStatsOnly": null
+          "permStatsOnly": null,
+          "effectParameters": {
+            "scalingStat": "stat_engineering"
+          }
         }
       ],
       "weaponId": "weapon_particle_accelerator",
@@ -41309,7 +41322,10 @@
           "statsModified": [],
           "nbStatScaled": null,
           "statScaled": null,
-          "permStatsOnly": null
+          "permStatsOnly": null,
+          "effectParameters": {
+            "scalingStat": "stat_engineering"
+          }
         }
       ],
       "weaponId": "weapon_particle_accelerator",

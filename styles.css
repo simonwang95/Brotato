@@ -128,7 +128,7 @@ h1 {
   color: #fff;
 }
 
-.page-section[hidden] {
+[hidden] {
   display: none !important;
 }
 
@@ -207,6 +207,7 @@ button.secondary {
 }
 
 .field {
+  min-width: 0;
   display: grid;
   gap: 6px;
 }
@@ -1010,9 +1011,14 @@ tr:last-child td {
   margin-bottom: 18px;
 }
 
+.simulator-character {
+  padding: 14px 18px 0;
+  min-width: 0;
+}
+
 .screenshot-uploader {
   display: grid;
-  grid-template-columns: minmax(220px, 0.8fr) minmax(260px, 1.2fr) auto auto;
+  grid-template-columns: minmax(260px, 1fr) auto auto;
   gap: 10px;
   align-items: end;
   padding: 14px 18px 18px;
@@ -1471,6 +1477,7 @@ tr:last-child td {
 }
 .sim-toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 /* 高级参数折叠组（基础模式隐藏，高级模式默认折叠） */
@@ -1501,9 +1508,26 @@ tr:last-child td {
   border-radius: 8px;
 }
 /* 图鉴卡片“带入模拟器”按钮 */
-.compendium-import {
+.weapon-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
-  width: 100%;
+}
+.weapon-import label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.weapon-import select {
+  width: auto;
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.compendium-import,
+.guide-import {
   border: 1px solid var(--accent);
   background: #fff;
   color: var(--accent);
@@ -1512,21 +1536,7 @@ tr:last-child td {
   font-size: 13px;
   cursor: pointer;
 }
-.compendium-import:hover {
-  background: var(--accent);
-  color: #fff;
-}
-/* 攻略武器卡“带入模拟器”按钮 */
-.guide-import {
-  margin-top: 10px;
-  border: 1px solid var(--accent);
-  background: #fff;
-  color: var(--accent);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
+.compendium-import:hover,
 .guide-import:hover {
   background: var(--accent);
   color: #fff;
@@ -1548,6 +1558,12 @@ tr:last-child td {
 }
 .sim-sticky-item.neg {
   color: #c62828;
+}
+
+@media (min-width: 921px) and (max-width: 1120px) {
+  .strategy-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 920px) {

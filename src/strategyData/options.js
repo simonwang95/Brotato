@@ -120,4 +120,5 @@ export const STAT_LABELS = {
   harvesting: "收获",
   luck: "幸运",
   curse: "诅咒",
+  level: "角色等级",
 };

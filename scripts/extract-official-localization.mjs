@@ -218,6 +218,18 @@ function parseKeyedTranslation(pck, locale) {
   );
 }
 
+// 只读名称核对也支持 DLC 词条已并入主包的版本，不改变正式整套抽取的输入要求。
+export function readChineseNameLookup(path) {
+  const pck = readPck(path);
+  const zh = parseKeyedTranslation(pck, "zh");
+  if (!zh) throw new Error(`缺少简中翻译资源：${path}`);
+  return (key) => getUncompressedOptimizedMessage(zh, key);
+}
+
+export function manualChineseName(key) {
+  return CHINESE_NAME_OVERRIDES[key] ?? null;
+}
+
 function catalogKeys(catalog) {
   const seen = new Map();
   catalog.records
@@ -312,7 +324,7 @@ export function extractLocalization({ installDir: dir, catalog, partial = false 
     const directEnName = directName("en");
     const directCnName = directName("zh");
     const enName = directEnName ?? displayNameFromKey(entry.nameKey);
-    const manualCnName = CHINESE_NAME_OVERRIDES[entry.nameKey];
+    const manualCnName = manualChineseName(entry.nameKey);
     const cnName = directCnName ?? manualCnName ?? null;
 
     entries[entry.nameKey] = {

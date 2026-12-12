@@ -144,7 +144,7 @@ assert.equal(DRAFT_STORAGE_KEY, "brotato-lab-draft-v1");
   assert.equal(state.activePage, "simulator");
   assert.equal(state.stats.maxHp, 150);
   assert.equal(state.weapon.name, "Slingshot 示例");
-  assert.equal(state.weapon.bossDamagePercent, DEFAULT_WEAPON.bossDamagePercent, "非 Schema 字段不持久化，合并后回退默认值");
+  assert.equal(state.weapon.bossDamagePercent, 50, "条件伤害应随草稿持久化");
   assert.equal(state.weapon.highHealthDamagePercent, DEFAULT_WEAPON.highHealthDamagePercent);
   assert.equal(state.weapon.scaling.rangedDamage, 80);
   assert.equal(state.compendiumSearchDraft, "slingshot");
@@ -234,9 +234,9 @@ assert.equal(DRAFT_STORAGE_KEY, "brotato-lab-draft-v1");
 
   // 数值组长度不符：整组忽略
   const wrongCount = parseShareHash("#simulator?n=1,2,3");
-  assert.equal(wrongCount.ok, true);
+  assert.equal(wrongCount.ok, false);
   assert.ok(wrongCount.errors.some((error) => error.includes("n")));
-  assert.equal(wrongCount.draft.stats.maxHp, DEFAULT_STATS.maxHp);
+  assert.equal(wrongCount.draft, null);
 
   // 数值组内单个坏值：只回退该字段
   const state = makeState();
@@ -250,6 +250,55 @@ assert.equal(DRAFT_STORAGE_KEY, "brotato-lab-draft-v1");
   assert.equal(oneBad.ok, true);
   assert.equal(oneBad.draft.stats.maxHp, DEFAULT_STATS.maxHp, "坏值回退默认");
   assert.equal(oneBad.draft.stats.luck, 180, "其余合法值保留");
+}
+
+{
+  const state = makeState();
+  state.weapon.recordId = "weapon_spiky_shield_1";
+  state.weapon.scaling.armor = 100;
+  state.weapon.highHealthDamagePercent = 30;
+  state.stats.level = 21;
+  state.itemDelta.curse = 3;
+  const draft = collectDraft(state);
+  const roundTrip = parseShareHash(buildShareHash(state));
+  assert.deepEqual(roundTrip.draft.weapon, draft.weapon);
+  assert.equal(roundTrip.draft.stats.level, 21);
+  assert.equal(roundTrip.draft.itemDelta.curse, 3);
+  const params = new URLSearchParams(buildShareHash(state).split("?")[1]);
+  params.delete("v");
+  params.delete("id");
+  params.delete("name");
+  for (const [k, n] of Object.entries({ w: 12, sc: 4, n: 15, d: 15 })) {
+    params.set(k, params.get(k).split(",").slice(0, n).join(","));
+  }
+  const old = parseShareHash("#simulator?" + params, draft);
+  assert.deepEqual(old.errors, []);
+  assert.equal(old.draft.weapon.scaling.armor, 0);
+  assert.equal(old.draft.stats.level, 0);
+  assert.equal(old.draft.stats.maxHp, 150);
+  assert.equal(old.draft.weapon.cooldown, 0.85);
+  assert.equal(old.draft.weapon.highHealthDamagePercent, 0);
+  for (const hash of ["?c=bad&m=bad", "?v=99&c=knight", "?", "?unknown=123"]) {
+    assert.equal(parseShareHash("#simulator" + hash, draft).ok, false);
+  }
+  const noStats = parseShareHash("#simulator?m=advanced&n=" + Array(15).fill("bad").join(","), draft);
+  assert.deepEqual(noStats.draft.stats, draft.stats);
+  const legacy = structuredClone(draft);
+  for (const group of [legacy.stats, legacy.itemDelta]) {
+    for (const key of ["range", "curse", "level"]) delete group[key];
+  }
+  legacy.weapon.scaling = { meleeDamage: 0, rangedDamage: 80, elementalDamage: 0, engineering: 0 };
+  delete legacy.weapon.lowHealthDamagePercent;
+  delete legacy.weapon.lowHealthUptimePercent;
+  const migrated = validateDraft(legacy);
+  assert.deepEqual(migrated.errors, []);
+  assert.equal(migrated.draft.weapon.scaling.rangedDamage, 80);
+  assert.equal(migrated.draft.weapon.scaling.armor, 0);
+  const partial = parseShareHash("#simulator?m=advanced&c=bad", draft);
+  assert.equal(partial.draft.simulator.mode, "advanced");
+  assert.equal(partial.draft.simulator.character, "lucky");
+  assert.equal(partial.draft.stats.maxHp, 150);
+  assert.equal(draft.simulator.mode, "basic");
 }
 
 console.log("statePersistence.test.mjs: all assertions passed");
