@@ -7,7 +7,8 @@ export function buildEffectLines(records) {
   const lines = records.flatMap((record) =>
     (record.effects ?? []).flatMap((effect) => {
       const label = formatEffectDetail(effect);
-      return label ? [`T${record.tier + 1} ${label}`] : [];
+      const route = record.evolutionRoute === "meca" ? "机械 " : record.evolutionRoute === "mutant" ? "异变 " : "";
+      return label ? [`T${record.tier + 1} ${route}${label}`] : [];
     }),
   );
   return unique(lines);
@@ -90,6 +91,9 @@ export function buildWeaponTierRows(records) {
 }
 
 export function buildItemAttributeLines(records) {
+  if (records[0]?.id === "item_tumor" && !records[0].effects?.length) {
+    return ["异变产物，效果取决于当局复制的属性，目录没有固定加成。"];
+  }
   const lines = buildEffectLines(records);
   return lines.length ? lines : ["待从效果资源解析具体数值"];
 }
@@ -282,6 +286,7 @@ export function buildCharacterCompendium(catalog, localization, unlocks) {
         traits: buildCharacterTraitLines(official, lookup),
         officialFound: true,
         officialOnly: true,
+        sourcePackages: [official.sourcePackage],
         sourceLabel: sourceLabel(official.sourcePackage),
         iconResourcePath: official.iconResourcePath ?? null,
         expectedImageAssetPath: official.expectedImageAssetPath ?? null,
@@ -311,6 +316,7 @@ export function buildCharacterCompendium(catalog, localization, unlocks) {
         summary: character.summary,
         traits,
         officialFound: Boolean(official),
+        sourcePackages: official ? [official.sourcePackage] : [],
         sourceLabel: official ? sourceLabel(official.sourcePackage) : "未匹配官方角色资源",
         iconResourcePath: official?.iconResourcePath ?? null,
         expectedImageAssetPath: official?.expectedImageAssetPath ?? null,

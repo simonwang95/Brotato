@@ -100,6 +100,8 @@ export const STAT_LABELS = {
 };
 
 export const PERCENT_STATS = new Set([
+  "xp_gain",
+  "enemy_gold_drops",
   "stat_attack_speed",
   "stat_crit_chance",
   "stat_dodge",

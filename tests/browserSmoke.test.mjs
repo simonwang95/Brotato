@@ -327,7 +327,7 @@ async function main() {
     );
     for (let i = 0; i < 12; i++) {
       if ((await page.locator('#compendium-output [data-import-weapon="WEAPON_CHAIN_GUN"]').count()) > 0) break;
-      const loadMore = page.locator("[data-compendium-loadmore]");
+      const loadMore = page.locator("[data-compendium-loadmore], [data-compendium-page]:not(:disabled)").last();
       if ((await loadMore.count()) === 0) break;
       await loadMore.click();
       await page.waitForTimeout(300);
@@ -806,7 +806,7 @@ async function main() {
       assert.match(await source.innerText(), /T4/);
       await page.click("#sim-undo");
       await page.waitForSelector("#compendium-search");
-      assert.equal(await page.evaluate(() => location.hash), "#compendium/weapons?q=Spiky%20Shield");
+      assert.equal(await page.evaluate(() => location.hash), "#compendium/weapons?q=Spiky%20Shield&tier=3");
       assert.equal(await page.inputValue("#compendium-filter-tier"), "3");
       await go("#simulator");
       await page.waitForSelector('[data-sim-mode="basic"].is-active');
@@ -872,7 +872,7 @@ async function main() {
             Math.max(e.scrollWidth - e.clientWidth, document.documentElement.scrollWidth - innerWidth));
           assert.ok(overflow <= 1, `${selector} 在 ${width}px 溢出 ${overflow}px`);
         };
-        for (const width of [360, 390, 480]) await layout(width, ".sim-toolbar");
+        for (const width of [320, 360, 390, 480]) await layout(width, ".sim-toolbar");
         await fresh.evaluate(() => {
           window.guideRenders = 0;
           new MutationObserver((changes) => { window.guideRenders += changes.length; })
@@ -882,8 +882,67 @@ async function main() {
         await fresh.waitForSelector(".guide-import");
         assert.equal(await fresh.locator(".guide-import").count(), 8);
         assert.ok(await fresh.evaluate(() => window.guideRenders <= 2));
-        for (const width of [360, 921, 1024, 1100, 1280]) await layout(width, ".strategy-controls");
-        ok("模拟器按需加载、攻略最多渲染两次、360 至 1280 像素布局");
+        for (const width of [320, 360, 921, 1024, 1100, 1280]) await layout(width, ".strategy-controls");
+        ok("模拟器按需加载、攻略最多渲染两次、320 至 1280 像素布局");
+        await fresh.selectOption("#strategy-character", "arsonist");
+        assert.match(await fresh.innerText(".guide-brief"), /莫洛托夫/);
+        await fresh.selectOption("#strategy-dlc", "abyssalTerrors");
+        assert.equal(await fresh.locator('[data-import-weapon="WEAPON_MOLOTOV"]').count(), 0);
+        await fresh.selectOption("#strategy-dlc", "primalDread");
+        assert.equal(await fresh.locator('[data-import-weapon="WEAPON_MOLOTOV"]').count(), 1);
+        ok("新版角色速览与两个 DLC 独立过滤");
+
+        await fresh.goto(`${base}/index.html?cold#compendium/items`);
+        await fresh.waitForSelector(".compendium-grid-items");
+        await fresh.click("[data-compendium-loadmore]");
+        const cards = fresh.locator(".compendium-card");
+        assert.equal(await cards.count(), 48);
+        assert.equal(await fresh.evaluate(() => document.activeElement === document.querySelectorAll(".compendium-card")[24]), true);
+        await fresh.locator('[data-compendium-page="2"]').first().click();
+        assert.equal(await cards.count(), 48);
+        assert.match(fresh.url(), /page=2/);
+        const secondPage = await cards.first().innerText();
+        await fresh.reload();
+        await fresh.waitForSelector(".compendium-grid-items");
+        assert.equal(await cards.first().innerText(), secondPage);
+        await fresh.selectOption("#compendium-filter-dlc", "primalDread");
+        assert.ok(!fresh.url().includes("page=2"));
+        assert.equal(await fresh.evaluate(() => document.activeElement.id), "compendium-filter-dlc");
+        await fresh.click("[data-compendium-loadmore]");
+        assert.equal(await cards.count(), 44);
+        await fresh.reload();
+        await fresh.waitForSelector(".compendium-grid-items");
+        assert.equal(await cards.count(), 44);
+        await fresh.goto(`${base}/index.html?cold#compendium/characters?dlc=primalDread`);
+        await fresh.waitForSelector(".compendium-grid-characters");
+        assert.equal(await cards.count(), 10);
+        ok("图鉴分页最多 48 条，展开焦点、页码、DLC 与刷新一致");
+
+        await fresh.goto(`${base}/index.html?cold#compendium/weapons?q=松肉锤&tier=3`);
+        await fresh.waitForSelector(".weapon-tier-table");
+        for (const width of [320, 360, 768, 1024]) await layout(width, ".compendium-output");
+        const selectedTier = fresh.locator('.weapon-tier-table tr[aria-current="true"]');
+        assert.equal(await selectedTier.getAttribute("data-tier"), "T4");
+        await fresh.selectOption(".compendium-card .weapon-import select", "weapon_meat_tenderizer_2");
+        assert.equal(await selectedTier.getAttribute("data-tier"), "T2");
+        await fresh.selectOption(".compendium-card .weapon-import select", "weapon_meat_tenderizer_4");
+        await fresh.click(".compendium-import");
+        await fresh.waitForSelector("#sim-weapon-source:not([hidden])");
+        assert.match(await fresh.innerText("#sim-weapon-source"), /松肉锤.*T4/);
+        await fresh.click("#weapon-fields .sim-advanced-group summary");
+        const regen = fresh.locator('input[aria-label="生命再生缩放 %"]');
+        const original = await regen.inputValue();
+        assert.ok(Number(original) > 0);
+        await fresh.click('[data-sim-mode="basic"]');
+        assert.match(await fresh.innerText("#sim-mode-hint"), /项高级参数/);
+        await fresh.click('[data-sim-mode="advanced"]');
+        assert.ok(await regen.isVisible());
+        await fresh.click("#weapon-fields .reset-group");
+        assert.equal(await regen.inputValue(), "0");
+        await fresh.click("#sim-undo");
+        assert.equal(await regen.inputValue(), original);
+        assert.ok(await regen.isVisible());
+        ok("新版分阶导入、基础模式提示、高级组展开与恢复后撤销");
       } finally {
         await fresh.close();
       }

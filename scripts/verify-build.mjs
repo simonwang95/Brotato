@@ -184,8 +184,8 @@ section("4) 模块 / fetch 路径解析");
 // 同样会阻断应用加载：递归解析版本目录下全部 JS 文件的相对模块引用，而不是只查 app.js 的直接导入。
 function extractRelativeSpecs(source) {
   const specs = new Set();
-  for (const m of source.matchAll(/from\s+["'](\.[^"']+)["']/g)) specs.add(m[1]); // import … from / export … from
-  for (const m of source.matchAll(/import\s+["'](\.[^"']+)["']/g)) specs.add(m[1]); // 副作用 import
+  for (const m of source.matchAll(/\bfrom\s*["'](\.[^"']+)["']/g)) specs.add(m[1]); // import … from / export … from
+  for (const m of source.matchAll(/\bimport\s*["'](\.[^"']+)["']/g)) specs.add(m[1]); // 副作用 import
   for (const m of source.matchAll(/import\s*\(\s*["'](\.[^"']+)["']\s*\)/g)) specs.add(m[1]); // 动态 import
   return specs;
 }
@@ -195,8 +195,7 @@ if (!appJsAbs || !existsSync(appJsAbs)) {
 } else {
   const jsDirAbs = join(srcDir, versionDirs[0]);
   const jsFiles = collectJsFiles(jsDirAbs);
-  const appJs = readFileSync(appJsAbs, "utf8");
-  const fetchPaths = [...appJs.matchAll(/fetch\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const fetchPaths = jsFiles.flatMap((rel) => [...readFileSync(join(jsDirAbs, rel), "utf8").matchAll(/fetch\(\s*["']([^"']+)["']/g)].map((m) => m[1]));
   let pathMissing = 0;
   for (const path of new Set(fetchPaths)) {
     if (path.startsWith("/api/")) continue; // 可选 API，线上默认关闭，不作为硬门禁。

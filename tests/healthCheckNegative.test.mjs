@@ -16,17 +16,7 @@ import { createServer } from "node:http";
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 const scriptPath = join(rootDir, "scripts", "health-check.mjs");
 
-// 与 scripts/health-check.mjs 的 JS_MODULES 列表一致（P2-5 模块拆分后为相对路径，含子目录）。
-const JS_MODULES = [
-  "app.js", "ui/simulatorParse.js", "ui/ocrAdapter.js", "ui/render.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
-  "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
-  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js", "dataValidation.js", "statePersistence.js",
-  "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
-  "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
-  "strategyGenerator/access.js", "strategyGenerator/resolution.js", "strategyGenerator/tags.js",
-  "strategyGenerator/effects.js", "strategyGenerator/scoring.js", "strategyGenerator/evidence.js",
-  "strategyGenerator/format.js", "strategyGenerator/index.js",
-];
+import { BROWSER_SRC_FILES as JS_MODULES } from "../scripts/browser-modules.mjs";
 
 // F1：固定假哈希保证最小产物确定、可复现。
 const FAKE = {

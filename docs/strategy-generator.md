@@ -2,19 +2,19 @@
 
 目标：用户选择一个角色，并选择是否无尽模式，程序生成一份可执行攻略。
 
-当前实现已接入页面，覆盖 64 条官方角色策略模板，并在图鉴/审计数据中保留 1 条 `Giant / CHARACTER_GIANT` 目录缺口。数据模块在 `src/strategyData.js`，生成逻辑在 `src/strategyGenerator.js`。
+当前实现已接入页面，覆盖 74 条官方角色策略模板，并在图鉴/审计数据中保留 1 条 `Giant / CHARACTER_GIANT` 目录缺口。数据模块在 `src/strategyData/index.js`，生成逻辑在 `src/strategyGenerator/index.js`。
 推荐规则的维护说明见 [recommendation-logic.md](recommendation-logic.md)。
 
 ## 输入
 
-- 角色：普通攻略和模拟器选择器覆盖官方目录中的 64 个角色；Giant 只在图鉴和审计报告中标记。
+- 角色：普通攻略和模拟器选择器覆盖官方目录中的 74 个角色；Giant 只在图鉴和审计报告中标记。
 - 模式：20 关通关 / 无尽模式。
 - 可选难度：危险等级、DLC、是否允许稀有解锁物。
 - 可选偏好：稳健通关、极限输出、工程流、元素流、远程流、近战流。
 
 当前页面已经接入全部输入。默认策略是危险 0、允许 DLC、允许解锁物、稳健通关；选择“仅原版”会隐藏深海魔怪等 DLC 武器和道具，选择“只看默认池”会隐藏官方目录标记为非默认解锁的条目。
 
-角色目录校验以 `data/official-catalog.json` 为准。当前有 64 条官方角色目录记录；`Giant / CHARACTER_GIANT` 不在已抽取的 base + 深海魔怪官方角色资源中，相关证据记录在 `data/official-character-catalog-gaps.json`。攻略层保留其历史策略和审计证据供显式校验，但默认 `getAvailableCharacters()` 不返回它，因此普通攻略和模拟器入口不会把目录缺口当作官方角色；图鉴仍展示缺口结论，也不把 Giant Belt、Giant Slayer 或 Giant 敌人资源硬填成角色映射。
+角色目录校验以 `data/official-catalog.json` 为准。当前有 74 条官方角色目录记录；`Giant / CHARACTER_GIANT` 不在已抽取的 1.2.0.6 官方角色资源中，相关证据记录在 `data/official-character-catalog-gaps.json`。攻略层保留其历史策略和审计证据供显式校验，但默认 `getAvailableCharacters()` 不返回它，因此普通攻略和模拟器入口不会把目录缺口当作官方角色；图鉴仍展示缺口结论，也不把 Giant Belt、Giant Slayer 或 Giant 敌人资源硬填成角色映射。
 
 ## 输出
 
@@ -200,7 +200,7 @@ v0.3 起加入 `scenario model`，用于把普通 DPS 估算扩展到不同战�
 ## 实现步骤
 
 1. 建立静态资料库
-   - 当前先用 `src/strategyData.js` 作为可直接 import 的数据包。
+   - 当前先用 `src/strategyData/index.js` 作为可直接 import 的数据包。
    - 全量稳定后再拆成 `data/characters.json`、`data/weapons.json`、`data/items.json`、`data/unlocks.json`、`data/guides.json`。
 
 2. 补攻略规则
@@ -274,7 +274,7 @@ npm run extract:catalog
 npm run extract:localization
 ```
 
-该命令会读取原版和深海魔怪 DLC 的 `PHashTranslation` 资源，以官方 `nameKey` 按 Godot 两阶段哈希规则分别查询英文和简中消息，生成 `data/official-localization.json`。只接受未压缩 UTF-8 消息；当前 387 个名称全部覆盖，其中 386 个简中名来自 `translation-key`，仅 Retromation 连帽衫使用已从中文资源确认过的 `manual-override`。
+该命令会读取原版和两个 DLC 的 `PHashTranslation` 资源，以官方 `nameKey` 按 Godot 两阶段哈希规则分别查询英文和简中消息，生成 `data/official-localization.json`。只接受未压缩 UTF-8 消息；当前 458 个名称全部覆盖，其中 457 个简中名来自 `translation-key`，仅 Retromation 连帽衫使用已从中文资源确认过的 `manual-override`。
 
 从安装包提取角色解锁挑战映射：
 
@@ -282,7 +282,7 @@ npm run extract:localization
 npm run extract:unlocks
 ```
 
-该命令读取 base/DLC `.pck` 中的 challenge 资源，并用原版 `achievementLocalizations.csv` 连接挑战 ID、奖励角色和条件文本。CSV 未覆盖的挑战通过 `scripts/optimized-translation.mjs` 按 Godot `OptimizedTranslation` 的两阶段哈希规则查询简中 `PHashTranslation`；占位符按官方 `ChallengeData._get_desc_args()` 的顺序由 `value`、翻译后的 `stat` 和 `additional_args` 展开。它只读取静态安装包数据，不读取玩家存档，也不受本机解锁进度影响。当前 54 条奖励映射全部有 `verified-static-text` 简中条件：43 条来自原版 achievement CSV，11 条来自简中 PHashTranslation。解析器只接受未压缩 UTF-8 消息；未来遇到压缩或缺失文本时仍会保留 `pendingReason` 与 `pendingEvidence`，不会猜测。
+该命令读取 base/DLC `.pck` 中的 challenge 资源，并用原版 `achievementLocalizations.csv` 连接挑战 ID、奖励角色和条件文本。CSV 未覆盖的挑战通过 `scripts/optimized-translation.mjs` 按 Godot `OptimizedTranslation` 的两阶段哈希规则查询简中 `PHashTranslation`；占位符按官方 `ChallengeData._get_desc_args()` 的顺序由 `value`、翻译后的 `stat` 和 `additional_args` 展开。它只读取静态安装包数据，不读取玩家存档，也不受本机解锁进度影响。当前 59 条奖励映射全部有 `verified-static-text` 简中条件，包含原版 45 条、深海魔怪 9 条和 Primal Dread 5 条。解析器只接受未压缩 UTF-8 消息；未来遇到压缩或缺失文本时仍会保留 `pendingReason` 与 `pendingEvidence`，不会猜测。
 `npm run extract:unlocks` 完成抽取后会自动运行 `scripts/sync-official-unlock-module.mjs`，从 `data/official-unlocks.json` 生成 `src/officialUnlocks.js`。攻略层只引用这个生成模块，不再维护第二份已验证解锁条件；无法验证的记录不会进入模块。对于同一静态记录中英文条件明确冲突的已知条目，抽取器会写入 `textCorrection` 审计字段；例如 `chal_hungry` 保留原始错误简中和英文 consumables 证据，再生成“拾取 20 个消耗品”的纠正文案。
 
 集中导出待校验解锁文本：
@@ -305,7 +305,7 @@ npm run unlocks:pending
 npm run verify:catalog
 ```
 
-这会把 `src/strategyData.js` 里的武器和道具名称转换为官方 `nameKey`，并检查是否能在 `data/official-catalog.json` 找到对应记录。
+这会把 `src/strategyData/index.js` 里的武器和道具名称转换为官方 `nameKey`，并检查是否能在 `data/official-catalog.json` 找到对应记录。
 
 检查关键角色在普通/无尽模式下的 Top-N 推荐基线，并全量审计误导性 `0 DPS` 理由：
 
@@ -315,7 +315,7 @@ npm run verify:recommendations
 
 运行页面时，攻略生成器会把官方目录和本地化表注入推荐结果，在武器和道具卡片中显示：
 
-- 来源包：原版或深海魔怪。
+- 内容来源包括原版、深海魔怪和 Primal Dread。`sourcePackage` 表示内容归属，`sourceMetadata.packages` 标识实际读取的文件。
 - 阶数范围：例如 `T1-T4`。
 - 商店价格范围。
 - 官方解锁状态和是否进入掉落池。

@@ -159,6 +159,9 @@ function formatCharacterEffect(effect, lookup) {
   }
   if (key === "lock" && customKey === "remove_shop_items") return "商店移除锁定选项";
   switch (textKey) {
+    case "effect_max_weapons": return `最多同时装备 ${value} 件武器`;
+    case "EFFECT_GAIN_STAT_FOR_EVERY_PERCENT_PLAYER_MISSING_HEALTH":
+      return `每损失 ${effect.nbStatScaled}% 生命，${statLabel(key)} ${formatStatValue(key, value)}`;
     case "effect_destroy_weapons": return "进入商店时所有武器都会损坏";
     case "EFFECT_INCREASE_MATERIAL_VALUE": return `拾取的材料价值 ${signedNumber(value)}%`;
     case "effect_no_structures": return "无法建造结构物";

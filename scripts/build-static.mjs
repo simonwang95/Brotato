@@ -8,6 +8,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { transform } from "esbuild";
+import { BROWSER_SRC_FILES } from "./browser-modules.mjs";
 import { createHash } from "node:crypto";
 import { dirname, extname, join } from "node:path";
 
@@ -23,43 +25,6 @@ const DATA_FILES = [
   "official-localization.json",
   "official-unlocks.json",
   "official-effect-decoding.json",
-];
-// 浏览器可达的 src 模块（排除服务端专用的 ocrService.js，避免泄漏到公开目录）
-const BROWSER_SRC_FILES = [
-  "app.js",
-  "ui/simulatorParse.js",
-  "ui/ocrAdapter.js",
-  "ui/render.js",
-  "calculator.js",
-  "textParse.js",
-  "compendium/labels.js",
-  "compendium/format.js",
-  "compendium/build.js",
-  "compendium/index.js",
-  "dataValidation.js",
-  "fieldSchema.js",
-  "imageValidation.js",
-  "officialCatalog.js",
-  "officialUnlocks.js",
-  "renderUtils.js",
-  "scenarioCalculator.js",
-  "scenarioData.js",
-  "statePersistence.js",
-  "strategyData/options.js",
-  "strategyData/weapons.js",
-  "strategyData/items.js",
-  "strategyData/seedPlans.js",
-  "strategyData/characterGuides.js",
-  "strategyData/index.js",
-  "strategyGenerator/access.js",
-  "strategyGenerator/resolution.js",
-  "strategyGenerator/tags.js",
-  "strategyGenerator/effects.js",
-  "strategyGenerator/scoring.js",
-  "strategyGenerator/evidence.js",
-  "strategyGenerator/format.js",
-  "strategyGenerator/index.js",
-  "weaponImport.js",
 ];
 // 体积预算（字节）：超过则告警，total 硬上限则失败
 // P2-5：js 告警阈值 500KB -> 520KB——模块化拆分引入桶文件与 import 头开销（每次拆分约 +4KB），
@@ -99,7 +64,9 @@ function account(file, type) {
 copyFileSync("index.html", join(outputDir, "index.html"));
 
 // 3. CSS：内容哈希（单文件，无 import，直接哈希文件名）
-const cssContent = readFileSync("styles.css");
+const { code: cssContent } = await transform(readFileSync("styles.css", "utf8"), {
+  loader: "css", minify: true, charset: "utf8", target: "es2022",
+});
 const cssHashed = `styles.${shortHash(cssContent)}.css`;
 writeFileSync(join(outputDir, cssHashed), cssContent);
 account(join(outputDir, cssHashed), "css");
@@ -107,19 +74,26 @@ account(join(outputDir, cssHashed), "css");
 // 4. JS：整体版本化目录。所有浏览器模块保持稳定文件名，放在 /src/v<version>/ 下；
 //    任一模块源码变化都会改变 version，从而整体换 URL（避免旧 immutable 缓存阻塞），
 //    且模块间相对 import（./calculator.js）无需改写、无循环依赖。
-const jsSources = BROWSER_SRC_FILES.map((file) => readFileSync(join("src", file)));
-const appVersion = shortHash(Buffer.concat(jsSources));
+// 按实际输出内容生成版本，保留 ESM 边界，校验器仍能检查每条模块依赖。
+const modules = await Promise.all(BROWSER_SRC_FILES.map(async (file) => {
+  const { code } = await transform(readFileSync(join("src", file), "utf8"), {
+    sourcefile: file, format: "esm", minify: true, charset: "utf8", target: "es2022",
+  });
+  return { file, code };
+}));
+const appVersion = shortHash(JSON.stringify(modules));
 const jsDir = join(outputDir, "src", `v${appVersion}`);
 mkdirSync(jsDir, { recursive: true });
-for (const file of BROWSER_SRC_FILES) {
+for (const { file, code } of modules) {
   const dest = join(jsDir, file);
   mkdirSync(dirname(dest), { recursive: true });
-  copyFileSync(join("src", file), dest);
+  writeFileSync(dest, code);
   account(dest, "js");
 }
 
 // 6. 内容哈希图片，建立 原路径 -> 哈希路径 映射
-const imageMap = {};
+const imageMap = new Map();
+const uniqueImages = new Map();
 const assetsRoot = "data/assets";
 if (existsSync(assetsRoot)) {
   const walk = (dir) => {
@@ -131,10 +105,16 @@ if (existsSync(assetsRoot)) {
       }
       const content = readFileSync(full);
       const ext = extname(full);
-      const hashedFull = join(dirname(full), `${entry.name.replace(ext, "")}.${shortHash(content)}${ext}`);
+      const digest = createHash("sha256").update(content).digest("hex");
       const rel = full.replace(/\\/g, "/");
-      const hashedRel = hashedFull.replace(/\\/g, "/");
-      imageMap[rel] = hashedRel;
+      const key = digest + ext;
+      if (uniqueImages.has(key)) {
+        imageMap.set(rel, uniqueImages.get(key));
+        continue;
+      }
+      const hashedRel = rel.slice(0, -ext.length) + "." + digest.slice(0, 10) + ext;
+      uniqueImages.set(key, hashedRel);
+      imageMap.set(rel, hashedRel);
       mkdirSync(join(outputDir, dirname(hashedRel)), { recursive: true });
       writeFileSync(join(outputDir, hashedRel), content);
       account(join(outputDir, hashedRel), "image");
@@ -148,7 +128,7 @@ let html = readFileSync("index.html", "utf8");
 html = html.split("{{APP_VERSION}}").join(`v${APP_VERSION}`);
 html = html.split("styles.css").join(cssHashed);
 html = html.split("./src/app.js").join(`./src/v${appVersion}/app.js`);
-for (const [orig, hashed] of Object.entries(imageMap)) {
+for (const [orig, hashed] of imageMap) {
   html = html.split(`./${orig}`).join(`./${hashed}`);
   html = html.split(`"${orig}"`).join(`"${hashed}"`);
 }
@@ -159,10 +139,9 @@ const dataOut = join(outputDir, "data");
 mkdirSync(dataOut, { recursive: true });
 const manifest = { version: APP_VERSION, dataVersion: "", files: {} };
 for (const name of DATA_FILES) {
-  let content = readFileSync(join("data", name), "utf8");
-  for (const [orig, hashed] of Object.entries(imageMap)) {
-    content = content.split(`"${orig}"`).join(`"${hashed}"`);
-  }
+  const data = JSON.parse(readFileSync(join("data", name), "utf8"));
+  const content = JSON.stringify(data, (_, value) =>
+    typeof value === "string" ? imageMap.get(value) ?? value : value);
   const hash = shortHash(content);
   const hashedName = name.replace(".json", `.${hash}.json`);
   writeFileSync(join(dataOut, hashedName), content);
@@ -182,7 +161,7 @@ account(join(dataOut, "manifest.json"), "json");
 
 // 8. 体积预算报告
 report.total = report.js + report.css + report.json + report.image;
-const fmt = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+const fmt = (bytes) => `${(bytes / 1024).toFixed(1)} KiB`;
 console.log("\n[build] 体积预算报告：");
 for (const type of ["js", "css", "json", "image", "total"]) {
   const value = report[type];
@@ -193,7 +172,7 @@ for (const type of ["js", "css", "json", "image", "total"]) {
   );
 }
 console.log(
-  `  文件数 ${report.files}（图片 ${Object.keys(imageMap).length} 张，数据 ${DATA_FILES.length} 个哈希 + manifest，app v${APP_VERSION}，JS 目录 v${appVersion}）`,
+  `  文件数 ${report.files}（图片 ${imageMap.size} 个引用共 ${uniqueImages.size} 张，数据 ${DATA_FILES.length} 个哈希 + manifest，app v${APP_VERSION}，JS 目录 v${appVersion}）`,
 );
 if (report.total > BUDGET.total) {
   console.error(`[build] 失败：总体积 ${fmt(report.total)} 超过硬上限 ${fmt(BUDGET.total)}`);

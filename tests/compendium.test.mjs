@@ -28,6 +28,9 @@ for (const entry of compendium.characters.filter((r) => r.officialFound)) {
 }
 assert.match(traitsFor("ranger"), /额外选择 1 件初始武器.*不能持有近战武器/);
 assert.match(traitsFor("poacher"), /每击杀 15 个敌人，总伤害 \+3%/);
+assert.match(traitsFor("survivor"), /最多同时装备 8 件武器/);
+assert.match(traitsFor("veteran"), /每损失 1% 生命，总伤害 \+1%/);
+assert.match(traitsFor("variant"), /经验获取 -25%/);
 assert.match(traitsFor("droid"), /材料耗尽即死亡/);
 assert.match(traitsFor("arsonist"), /50% 概率留下火焰池/);
 assert.match(traitsFor("wildling"), /最高武器阶级：T2/);
@@ -403,9 +406,9 @@ assert.ok(
 
 {
   const vampire = compendium.characters.find((entry) => entry.id === "vampire");
-  assert.ok(vampire?.traits.includes("每 1 点永久已损失生命百分比：总伤害 +2%"));
-  assert.ok(vampire?.traits.includes("每 3 点已损失生命百分比：生命窃取 +1%"));
-  assert.ok(vampire?.traits.includes("每 5 点永久已损失生命百分比：护甲 +1"));
+  assert.ok(vampire?.traits.includes("每损失 1% 生命，总伤害 +2%"));
+  assert.ok(vampire?.traits.includes("每损失 3% 生命，生命窃取 +1%"));
+  assert.ok(vampire?.traits.includes("每损失 5% 生命，护甲 +1"));
   assert.ok(vampire?.traits.includes("消耗品治疗 -100"));
   assertNoRawEffectArtifacts(vampire);
 }

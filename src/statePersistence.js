@@ -21,6 +21,8 @@ import {
   getAvailablePreferences,
 } from "./strategyGenerator/index.js";
 
+import { COMPENDIUM_DLC_FILTERS, COMPENDIUM_TIER_FILTERS, COMPENDIUM_UNLOCK_FILTERS } from "./ui/compendiumRoute.js";
+
 // P2-3：草稿 / 分享链接的持久化层。
 // 所有写入 localStorage 或分享 URL 的数值都先经过 fieldSchema 的
 // validateNumberValue 校验；非法值回退默认值，坏数据不会污染运行状态。
@@ -31,9 +33,6 @@ const ROUNDING_MODES = ["none", "floor", "round", "ceil"];
 const SIMULATOR_MODES = ["basic", "advanced"];
 const PAGE_IDS = ["guide", "compendium", "simulator"];
 const COMPENDIUM_TAB_IDS = ["characters", "weapons", "items"];
-const COMPENDIUM_DLC_FILTERS = ["all", "official", "dlc", "abyssalTerrors", "primalDread"];
-const COMPENDIUM_TIER_FILTERS = ["all", "0", "1", "2", "3"];
-const COMPENDIUM_UNLOCK_FILTERS = ["all", "unlocked", "locked"];
 
 const SCENARIO_IDS = getAvailableScenarios().map((entry) => entry.id);
 const ITEM_EFFECT_IDS = getAvailableItemEffects().map((entry) => entry.id);
@@ -92,6 +91,9 @@ export function collectDraft(state) {
     savedAt: new Date().toISOString(),
     page: state.activePage,
     compendium: {
+      view: state.compendiumPage,
+      page: state.compendiumPageNumber ?? 1,
+      expanded: Boolean(state.compendiumExpanded),
       tab: state.compendiumTab,
       search: state.compendiumSearch,
       dlc: state.compendiumDlcFilter,
@@ -184,6 +186,9 @@ export function validateDraft(raw) {
     savedAt: typeof raw.savedAt === "string" ? raw.savedAt : new Date().toISOString(),
     page: pickEnum(raw.page, PAGE_IDS, "guide", errors, "page"),
     compendium: {
+      view: raw.compendium?.view === "detail" ? "detail" : "overview",
+      page: Number.isSafeInteger(raw.compendium?.page) && raw.compendium.page > 0 ? raw.compendium.page : 1,
+      expanded: raw.compendium?.expanded === true,
       tab: pickEnum(raw.compendium?.tab, COMPENDIUM_TAB_IDS, "characters", errors, "compendium.tab"),
       search: sanitizeSearch(raw.compendium?.search),
       dlc: pickEnum(raw.compendium?.dlc, COMPENDIUM_DLC_FILTERS, "all", errors, "compendium.dlc"),
@@ -222,6 +227,10 @@ export function validateDraft(raw) {
 export function applyDraft(state, draft) {
   state.activePage = draft.page;
   state.compendiumTab = draft.compendium.tab;
+  state.compendiumPage = draft.compendium.view ?? "overview";
+  state.compendiumPageNumber = draft.compendium.page ?? 1;
+  state.compendiumExpanded = draft.compendium.expanded ?? false;
+  state.compendiumTarget = "";
   state.compendiumSearch = draft.compendium.search;
   state.compendiumSearchDraft = draft.compendium.search;
   state.compendiumDlcFilter = draft.compendium.dlc;

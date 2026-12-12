@@ -62,6 +62,7 @@
             <select id="strategy-preference"></select>
           </label>
         </div>
+        <div id="guide-live-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
         <div id="strategy-output" class="strategy-output"></div>
       </section>
 
@@ -80,7 +81,7 @@
           <div class="compendium-search-group">
             <label class="field compendium-search">
               <span>搜索</span>
-              <input id="compendium-search" type="search" placeholder="输入中文名、英文名、套装或标签" />
+              <input id="compendium-search" type="search" maxlength="100" placeholder="输入中文名、英文名、套装或标签" />
             </label>
             <button id="compendium-search-button" type="button">搜索</button>
             <button id="compendium-clear-search" class="secondary" type="button">清空</button>

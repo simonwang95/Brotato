@@ -7,6 +7,7 @@ import {
 } from "../strategyData/index.js";
 import {
   WEAPON_SET_LABELS,
+  indexCatalog,
   normalizeTag,
 } from "../officialCatalog.js";
 import {
@@ -21,8 +22,7 @@ import {
   resolveOptions,
 } from "./access.js";
 import {
-  allowedWeaponRecords,
-  allowedItemRecords,
+  allowedCatalogRecords,
   buildOfficialItemCandidate,
   buildOfficialWeaponCandidate,
   entryAllowedByCharacter,
@@ -1085,22 +1085,21 @@ export function generateStrategyGuide(characterId, modeId = "normal20", options 
     officialCharacter: findOfficialCharacterRecord(options.officialCatalog, character),
   };
 
-  const weaponCatalog = options.officialCatalog
-    ? { ...options.officialCatalog, records: allowedWeaponRecords(options.officialCatalog, scoringPlan) }
+  const catalog = options.officialCatalog;
+  const available = catalog
+    ? indexCatalog(catalog, allowedCatalogRecords(catalog, scoringPlan))
     : null;
+  const poolOptions = { ...options, officialCatalog: available };
   const manualWeapons = plan.recommendedWeapons
-    .map((entry) => resolveWeapon(entry, weaponCatalog))
-    .filter((entry) => !weaponCatalog || entry.official.found);
-  const itemCatalog = options.officialCatalog
-    ? { ...options.officialCatalog, records: allowedItemRecords(options.officialCatalog, scoringPlan) }
-    : null;
-  const manualItems = plan.keyItems.map((entry) => resolveItem(entry, itemCatalog))
-    .filter((entry) => !itemCatalog || entry.official.found);
-  const weaponPool = weaponCatalog
-    ? expandOfficialWeaponPool(manualWeapons, { ...options, officialCatalog: weaponCatalog }, scoringPlan)
+    .map((entry) => resolveWeapon(entry, available))
+    .filter((entry) => !available || entry.official.found);
+  const manualItems = plan.keyItems.map((entry) => resolveItem(entry, available))
+    .filter((entry) => !available || entry.official.found);
+  const weaponPool = available
+    ? expandOfficialWeaponPool(manualWeapons, poolOptions, scoringPlan)
     : manualWeapons;
-  const itemPool = options.officialCatalog
-    ? expandOfficialItemPool(manualItems, { ...options, officialCatalog: itemCatalog }, scoringPlan)
+  const itemPool = available
+    ? expandOfficialItemPool(manualItems, poolOptions, scoringPlan)
     : manualItems;
   // P1-9：从效果解码 manifest 构建 nameKey -> 最差解码状态 映射，
   // 让待解码/部分解码的候选被标注不确定性，而非展示为精确收益。

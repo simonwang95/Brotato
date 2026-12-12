@@ -16,18 +16,7 @@ import { fileURLToPath } from "node:url";
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 const packageVersion = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8")).version;
 
-// 与 scripts/build-static.mjs 的 BROWSER_SRC_FILES 一致（34 个模块，含子目录）。
-const JS_MODULES = [
-  "app.js", "ui/simulatorParse.js", "ui/ocrAdapter.js", "ui/render.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
-  "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
-  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js",
-  "dataValidation.js", "statePersistence.js",
-  "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
-  "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
-  "strategyGenerator/access.js", "strategyGenerator/resolution.js", "strategyGenerator/tags.js",
-  "strategyGenerator/effects.js", "strategyGenerator/scoring.js", "strategyGenerator/evidence.js",
-  "strategyGenerator/format.js", "strategyGenerator/index.js",
-];
+import { BROWSER_SRC_FILES as JS_MODULES } from "../scripts/browser-modules.mjs";
 
 // 与 scripts/verify-build.mjs 的 EXPECTED_JSON 顶层结构一致（最小 JSON 用 null 占位，
 // 不含图片引用字符串，使图片解析检查以 0 条引用通过）。
@@ -77,13 +66,13 @@ const STUBS = {
     "",
   ].join("\n"),
   "strategyGenerator/index.js": [
-    'export { generateStrategyGuide } from "./scoring.js";',
+    'export{generateStrategyGuide}from"./scoring.js";',
     'export { EVIDENCE_LEVELS } from "./evidence.js";',
     'export const NAME = "strategyGenerator/index.js";',
     "",
   ].join("\n"),
   "compendium/build.js": [
-    'import { WEAPON_SET_LABELS } from "../officialCatalog.js";',
+    'import{WEAPON_SET_LABELS}from"../officialCatalog.js";',
     'import { statLabel } from "./labels.js";',
     'import { formatEffectDetail } from "./format.js";',
     'export const NAME = "compendium/build.js";',

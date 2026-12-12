@@ -43,12 +43,8 @@ import {
   validateNumberValue,
   toNumeric,
 } from "./fieldSchema.js";
-import {
-  validateOfficialCatalog,
-  validateOfficialEffectDecoding,
-  validateOfficialLocalization,
-  validateOfficialUnlocks,
-} from "./dataValidation.js";
+import { compendiumHash, parseCompendiumHash, compendiumWindow } from "./ui/compendiumRoute.js";
+import { DATASETS, pageDatasets, loadDataFile, describeLoadError, invalidateManifest } from "./dataLoader.js";
 import { parseJsonFromText } from "./textParse.js";
 
 
@@ -137,8 +133,8 @@ const state = {
   compendiumSearch: "",
   compendiumTarget: "",
   compendiumSearchDraft: "",
-  // 图鉴分页：首批渲染数量，"加载更多"逐步增加
-  compendiumVisibleCount: 24,
+  compendiumPageNumber: 1,
+  compendiumExpanded: false,
   // 图鉴筛选（武器/物品）
   compendiumDlcFilter: "all",
   compendiumTierFilter: "all",
@@ -202,8 +198,12 @@ function createNumberField({ label, value, schema, fieldId, onInput }) {
   errorEl.className = "field-error";
   errorEl.hidden = true;
 
+  input.dataset.field = fieldId;
+  errorEl.id = "field-error-" + fieldId;
+  input.setAttribute("aria-describedby", errorEl.id);
   const existingError = state.invalidFields[fieldId];
   if (existingError) {
+    input.setAttribute("aria-invalid", "true");
     input.classList.add("invalid");
     errorEl.textContent = existingError;
     errorEl.hidden = false;
@@ -212,6 +212,7 @@ function createNumberField({ label, value, schema, fieldId, onInput }) {
   input.addEventListener("input", () => {
     const result = validateNumberValue(input.value === "" ? "" : input.valueAsNumber, schema);
     if (result.ok) {
+      input.removeAttribute("aria-invalid");
       input.classList.remove("invalid");
       errorEl.hidden = true;
       errorEl.textContent = "";
@@ -220,6 +221,7 @@ function createNumberField({ label, value, schema, fieldId, onInput }) {
       onInput(result.value);
     } else {
       // 非法输入：保留原输入并明确报错，不写入 state，停止对应计算（P1-3）。
+      input.setAttribute("aria-invalid", "true");
       input.classList.add("invalid");
       errorEl.textContent = result.error;
       errorEl.hidden = false;
@@ -276,6 +278,52 @@ function renderStatFields() {
   });
 }
 
+// 展开状态是临时界面偏好，不写入分享参数，也不会把预览提交成草稿。
+const openAdvancedGroups = new Set();
+function advancedGroup(id, title) {
+  const detail = document.createElement("details");
+  detail.className = "sim-advanced-group";
+  detail.open = openAdvancedGroups.has(id);
+  detail.addEventListener("toggle", () => {
+    if (!detail.isConnected) return;
+    if (detail.open) openAdvancedGroups.add(id);
+    else openAdvancedGroups.delete(id);
+  });
+  const summary = document.createElement("summary");
+  summary.textContent = title;
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "secondary reset-group";
+  reset.textContent = "恢复本组默认值";
+  reset.setAttribute("aria-label", "恢复本组默认值，" + title);
+  reset.addEventListener("click", () => {
+    pushUndo();
+    for (const input of detail.querySelectorAll("input[data-field]")) {
+      const [group, key] = input.dataset.field.split(":");
+      const [values, defaults] = group === "context" ? [state.combatContext, DEFAULT_COMBAT_CONTEXT]
+        : group === "scaling" ? [state.weapon.scaling, DEFAULT_WEAPON.scaling] : [state.weapon, DEFAULT_WEAPON];
+      values[key] = defaults[key];
+      input.value = String(values[key]);
+      input.removeAttribute("aria-invalid");
+      input.classList.remove("invalid");
+      input.nextElementSibling.hidden = true;
+      input.nextElementSibling.textContent = "";
+      delete state.invalidFields[input.dataset.field];
+    }
+    renderWeaponSource();
+    renderResults();
+    announceTo("calc-live-status", title + "已恢复默认值，可撤销");
+  });
+  detail.append(summary, reset);
+  return detail;
+}
+
+function advancedChangeCount() {
+  return ADVANCED_WEAPON_KEYS.filter((key) => state.weapon[key] !== DEFAULT_WEAPON[key]).length
+    + DAMAGE_TYPES.filter((key) => state.weapon.scaling[key] !== DEFAULT_WEAPON.scaling[key]).length
+    + Object.keys(DEFAULT_COMBAT_CONTEXT).filter((key) => state.combatContext[key] !== DEFAULT_COMBAT_CONTEXT[key]).length;
+}
+
 function renderWeaponFields() {
   const root = $("#weapon-fields");
   root.replaceChildren();
@@ -315,10 +363,7 @@ function renderWeaponFields() {
 
   // 高级武器参数（仅高级模式，折叠展示）：穿透 / 弹射 / 爆炸 / 缩放
   if (advanced) {
-    const advDetail = document.createElement("details");
-    advDetail.className = "sim-advanced-group";
-    const summary = document.createElement("summary");
-    summary.textContent = "高级武器参数（穿透 / 弹射 / 爆炸 / 条件伤害 / 缩放）";
+    const advDetail = advancedGroup("weapon", "高级武器参数（穿透 / 弹射 / 爆炸 / 条件伤害 / 缩放）");
     const advFields = document.createElement("div");
     advFields.className = "fields";
 
@@ -352,7 +397,7 @@ function renderWeaponFields() {
       );
     });
 
-    advDetail.append(summary, advFields);
+    advDetail.append(advFields);
     root.append(advDetail);
   }
 }
@@ -409,10 +454,7 @@ function renderScenarioFields() {
   clearInvalidFields("context:");
   if (state.simulatorMode === "advanced") {
     COMBAT_CONTEXT_GROUPS.forEach((group) => {
-      const detail = document.createElement("details");
-      detail.className = "sim-advanced-group";
-      const summary = document.createElement("summary");
-      summary.textContent = `${group.title}（${group.keys.length} 项）`;
+      const detail = advancedGroup(group.id, `${group.title}（${group.keys.length} 项）`);
       const fields = document.createElement("div");
       fields.className = "fields context-fields";
       group.keys.forEach((key) => {
@@ -429,7 +471,7 @@ function renderScenarioFields() {
           }),
         );
       });
-      detail.append(summary, fields);
+      detail.append(fields);
       root.append(detail);
     });
   }
@@ -489,7 +531,7 @@ function renderWeaponSource() {
     const name = loc ? `${loc.cnName}（${loc.enName}）` : record.nameKey;
     const missing = original.unsupportedScaling?.length ? `，未计入的缩放项有 ${original.unsupportedScaling.join("、")}` : "";
     const estimate = original.lowHealthDamagePercent ? "，低生命命中占比默认按阈值估计，可在高级参数调整" : "";
-    const secondary = record.effects?.some((e) => e.relatedResources?.weapon_stats || e.relatedResources?.burning_data || e.key === "bonus_current_health_damage")
+    const secondary = record.effects?.some((e) => e.relatedResources?.weapon_stats || e.relatedResources?.burning_data || e.relatedResources?.structure_effect || ["EFFECT_BOOMERANG_RETURN", "EFFECT_WEAPON_DOUBLE_DAMAGE_IF_STAT", "EFFECT_CRIT_ON_WHIP_TIP"].includes(e.textKey) || e.key === "bonus_current_health_damage")
       ? "，未自动计入附带触发伤害" : "";
     message = `${changed ? "参数已修改，原始武器" : "已带入官方武器参数"}：${name} T${record.tier + 1}${missing}${estimate}${secondary}`;
   }
@@ -503,9 +545,12 @@ function renderMode() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", String(active));
   });
+  const changes = advancedChangeCount();
   $("#sim-mode-hint").textContent = state.simulatorMode === "advanced"
     ? "高级模式可调整武器缩放、条件伤害和战斗场景参数。"
-    : "基础模式隐藏高级输入，已设置的参数仍参与计算。";
+    : changes
+      ? `有 ${changes} 项高级参数与默认值不同，仍参与计算。切换到高级模式可查看。`
+      : "基础模式隐藏高级输入，已设置的参数仍参与计算。";
 }
 
 // 渲染模拟器全部输入与结果（基础/高级模式切换、恢复默认、带入武器后调用）
@@ -600,16 +645,16 @@ function matchesCompendiumSearch(row, query) {
   return haystack.includes(query.toLowerCase());
 }
 
-// 图鉴筛选：DLC / 阶级 / 解锁状态。仅对武器、物品生效（角色忽略）。
+// 角色只筛选来源，武器和道具还可按阶级和解锁状态过滤。
 function matchesCompendiumFilters(row, kind) {
-  if (kind === "characters") return true;
   const packages = row.sourcePackages ?? [];
   const isDlc = packages.some((pkg) => pkg !== "base");
   const dlc = state.compendiumDlcFilter;
   if (dlc === "dlc" && !isDlc) return false;
-  if (dlc === "official" && isDlc) return false;
+  if (dlc === "official" && !packages.includes("base")) return false;
   if (["abyssalTerrors", "primalDread"].includes(dlc) && !packages.includes(dlc)) return false;
 
+  if (kind === "characters") return true;
   const tier = state.compendiumTierFilter;
   if (tier !== "all") {
     const tiers = row.tiers ?? [];
@@ -652,16 +697,22 @@ function renderCompendiumTabs() {
   });
 }
 
+function firstCompendiumPage() {
+  state.compendiumPageNumber = 1;
+  state.compendiumExpanded = false;
+}
+
 function applyCompendiumSearch() {
   state.compendiumTarget = "";
   state.compendiumSearch = state.compendiumSearchDraft.trim();
-  state.compendiumVisibleCount = 24;
+  firstCompendiumPage();
   renderCompendium();
   syncCompendiumHash();
   scheduleDraftSave();
 }
 
 function clearCompendiumSearchState() {
+  firstCompendiumPage();
   state.compendiumTarget = "";
   state.compendiumSearch = "";
   state.compendiumSearchDraft = "";
@@ -669,48 +720,18 @@ function clearCompendiumSearchState() {
   if (searchInput) searchInput.value = "";
 }
 
-// P2-3：把当前图鉴 tab + 搜索词写回 URL（可分享）。
-// replaceState 不触发 hashchange，避免重渲染循环。
 function syncCompendiumHash() {
-  if (state.compendiumPage !== "detail") return;
-  const query = state.compendiumSearch.trim();
-  const next = query
-    ? `#compendium/${state.compendiumTab}?q=${encodeURIComponent(query)}`
-    : `#compendium/${state.compendiumTab}`;
-  if (window.location.hash !== next) {
-    window.history.replaceState(null, "", next);
-  }
-}
-
-function parseCompendiumHash(hash) {
-  const boundary = hash.indexOf("?");
-  const path = boundary < 0 ? hash : hash.slice(0, boundary);
-  const query = boundary < 0 ? "" : hash.slice(boundary + 1);
-  const params = new URLSearchParams(query);
-  const target = params.get("id") ?? "";
-  return {
-    tabId: path.match(/^#compendium\/(.+)$/)?.[1],
-    search: params.get("q") ?? "",
-    target: /^(CHARACTER|WEAPON|ITEM)_[A-Z0-9_]+$/.test(target) ? target : "",
-  };
+  const next = compendiumHash(state);
+  if (location.hash !== next) history.replaceState(null, "", next);
 }
 
 function syncCompendiumRoute() {
-  const { tabId, search, target } = parseCompendiumHash(location.hash);
-  state.compendiumTarget = target;
-  if (target) {
-    state.compendiumDlcFilter = "all";
-    state.compendiumTierFilter = "all";
-    state.compendiumUnlockFilter = "all";
-  }
+  const { tabId, ...route } = parseCompendiumHash(location.hash);
   if (compendiumTabIds.includes(tabId)) {
-    state.compendiumPage = "detail";
-    state.compendiumTab = tabId;
-    state.compendiumVisibleCount = 24;
-    state.compendiumSearch = search;
-    state.compendiumSearchDraft = search;
-    $("#compendium-search").value = search;
-  } else if (window.location.hash === "#compendium") {
+    Object.assign(state, route, { compendiumPage: "detail", compendiumTab: tabId });
+    state.compendiumSearchDraft = state.compendiumSearch;
+    $("#compendium-search").value = state.compendiumSearch;
+  } else {
     state.compendiumPage = "overview";
   }
 }
@@ -785,12 +806,12 @@ function renderCompendium() {
     weapons: {
       title: compendiumTabs.weapons.title,
       rows: compendium.weapons,
-      render: (entry) => renderCatalogCompendiumCard(entry, "武器", Number(state.compendiumTierFilter)),
+      render: (entry, single) => renderCatalogCompendiumCard(entry, "武器", Number(state.compendiumTierFilter), single),
     },
     items: {
       title: compendiumTabs.items.title,
       rows: compendium.items,
-      render: (entry) => renderCatalogCompendiumCard(entry, "物品"),
+      render: (entry, single) => renderCatalogCompendiumCard(entry, "物品", undefined, single),
     },
   };
 
@@ -809,8 +830,21 @@ function renderCompendium() {
     (row) => (state.compendiumTarget ? row.nameKey === state.compendiumTarget : matchesCompendiumSearch(row, query))
       && matchesCompendiumFilters(row, kind),
   );
-  const visible = filtered.slice(0, state.compendiumVisibleCount);
-  const hasMore = filtered.length > visible.length;
+  const { start, end, page, pages, canExpand } = compendiumWindow(
+    filtered.length, state.compendiumPageNumber, state.compendiumExpanded,
+  );
+  if (page !== state.compendiumPageNumber) {
+    state.compendiumPageNumber = page;
+    syncCompendiumHash();
+  }
+  const visible = filtered.slice(start, end);
+  const range = filtered.length ? `第 ${start + 1}–${end} 条，共 ${filtered.length} 条` : "无匹配结果";
+  const pager = pages > 1 && !canExpand ? `
+    <div class="compendium-pager">
+      <button type="button" class="secondary" data-compendium-page="${page - 1}" ${page === 1 ? "disabled" : ""}>上一页</button>
+      <span>第 ${page} / ${pages} 页</span>
+      <button type="button" class="secondary" data-compendium-page="${page + 1}" ${page === pages ? "disabled" : ""}>下一页</button>
+    </div>` : "";
 
   output.innerHTML = `
     ${degradedBanners}
@@ -823,28 +857,27 @@ function renderCompendium() {
       <span>版本 ${escapeHtml(state.officialCatalog.sourceMetadata?.productVersion ?? "待核对")}</span>
       <span>武器 ${escapeHtml(String(compendium.weapons.length))}，物品 ${escapeHtml(String(compendium.items.length))}，角色 ${escapeHtml(String(compendium.characters.length))}</span>
     </div>
-    ${kind !== "characters" ? renderCompendiumFilterBar() : ""}
+    ${renderCompendiumFilterBar(kind)}
+    ${pager}
     ${
       filtered.length
-        ? `<div class="compendium-grid compendium-grid-${escapeHtml(kind)}">${visible.map((row) => active.render(row)).join("")}</div>
-           ${
-             hasMore
-               ? `<div class="compendium-loadmore">
-                    <button class="button" type="button" data-compendium-loadmore>加载更多（已显示 ${escapeHtml(String(visible.length))} / ${escapeHtml(String(filtered.length))}）</button>
-                  </div>`
-               : ""
-           }`
+        ? `<div class="compendium-grid compendium-grid-${escapeHtml(kind)}">${visible.map((row) => active.render(row, filtered.length === 1)).join("")}</div>
+           ${canExpand
+             ? `<div class="compendium-loadmore">
+                  <button class="button" type="button" data-compendium-loadmore>加载更多（已显示 ${end} / ${filtered.length}）</button>
+                </div>`
+             : pager}`
         : `<div class="empty-state">没有匹配的图鉴条目。${activeCompendiumFilters() ? "可尝试清除筛选。" : ""}</div>`
     }
   `;
 
   announceTo(
     "compendium-live-status",
-    `${active.title}图鉴：${filtered.length} / ${active.rows.length} 条`,
+    `${active.title}图鉴，${range}`,
   );
 }
 
-function renderCompendiumFilterBar() {
+function renderCompendiumFilterBar(kind) {
   const sel = (id, value, options) =>
     `<select id="${id}" aria-label="${options[0][1]}">` +
     options.map(([v, label]) => `<option value="${v}"${v === value ? " selected" : ""}>${label}</option>`).join("") +
@@ -858,7 +891,7 @@ function renderCompendiumFilterBar() {
         ["abyssalTerrors", "深海魔怪"],
         ["primalDread", "Primal Dread"],
       ])}
-      ${sel("compendium-filter-tier", state.compendiumTierFilter, [
+      ${kind === "characters" ? "" : `${sel("compendium-filter-tier", state.compendiumTierFilter, [
         ["all", "全部阶级"],
         ["0", "T1"],
         ["1", "T2"],
@@ -869,7 +902,7 @@ function renderCompendiumFilterBar() {
         ["all", "全部解锁状态"],
         ["unlocked", "默认解锁"],
         ["locked", "需解锁"],
-      ])}
+      ])}`}
       ${activeCompendiumFilters() ? `<button class="button secondary" type="button" data-compendium-clear-filters>清除筛选</button>` : ""}
     </div>
   `;
@@ -1005,10 +1038,12 @@ function renderWeaponCard(candidate) {
       </div>
       <p>${escapeHtml(reason)}</p>
       ${renderRecommendationBreakdown(candidate)}
+      <details class="guide-meta"><summary>属性、套装与获取条件</summary>
       <small>属性：${escapeHtml(weapon.statNote)}</small>
       ${weapon.setNote ? `<small>套装：${escapeHtml(weapon.setNote)}</small>` : ""}
       <small>解锁：${escapeHtml(weapon.unlock)}</small>
       ${renderOfficialMeta(official)}
+      </details>
       ${renderDecodeStatus(candidate)}
       ${renderWeaponImport(official?.records, "guide", candidate.scoredRecord?.tier)}
     </article>
@@ -1028,9 +1063,11 @@ function renderItemCard(candidate) {
       </div>
       <p>${escapeHtml(reason)}</p>
       ${renderRecommendationBreakdown(candidate)}
+      <details class="guide-meta"><summary>属性与获取条件</summary>
       <small>属性：${escapeHtml(item.statNote)}</small>
       <small>解锁：${escapeHtml(item.unlock)}</small>
       ${renderOfficialMeta(official)}
+      </details>
       ${renderDecodeStatus(candidate)}
     </article>
   `;
@@ -1078,7 +1115,24 @@ function renderStrategyGuide() {
       </div>
     </section>
 
-    ${renderEvidenceLegend()}
+    <section class="guide-brief" aria-label="路线速览">
+      <div>
+        <strong>${escapeHtml(guide.mode.label)}路线</strong>
+        <p>${escapeHtml(guide.stance)}</p>
+      </div>
+      <div>
+        <strong>主武器 / 关键道具</strong>
+        <p>${escapeHtml(guide.recommendedWeapons[0]?.weapon.cnName || "无可用武器")} · ${escapeHtml(guide.keyItems[0]?.item.cnName || "无可用道具")}</p>
+      </div>
+      <div>
+        <strong>前期优先</strong>
+        <p>${escapeHtml(guide.statPriority.early.slice(0, 3).join(" · "))}</p>
+      </div>
+    </section>
+    <details class="guide-legend">
+      <summary>如何看推荐等级和证据</summary>
+      ${renderEvidenceLegend()}
+    </details>
 
     <section class="guide-grid">
       <div class="guide-section">
@@ -1131,6 +1185,7 @@ function renderStrategyGuide() {
 
     </section>
   `;
+  announceTo("guide-live-status", `${localizedHint(guide.character)}，${guide.mode.label}，推荐武器 ${guide.recommendedWeapons.length} 件，道具 ${guide.keyItems.length} 件`);
   scheduleDraftSave();
 }
 
@@ -1600,11 +1655,20 @@ function bindControls() {
       return;
     }
 
-    if (event.target.closest("[data-compendium-loadmore]")) {
-      state.compendiumVisibleCount += 24;
+    const turn = event.target.closest("[data-compendium-page]");
+    if (turn || event.target.closest("[data-compendium-loadmore]")) {
+      const offset = turn ? 0 : document.querySelectorAll(".compendium-card").length;
+      state.compendiumExpanded = true;
+      if (turn) state.compendiumPageNumber = Number(turn.dataset.compendiumPage);
       renderCompendium();
-      const newBtn = document.querySelector("[data-compendium-loadmore]");
-      if (newBtn) newBtn.focus();
+      syncCompendiumHash();
+      scheduleDraftSave();
+      const first = document.querySelectorAll(".compendium-card")[offset];
+      if (first) {
+        first.tabIndex = -1;
+        first.focus({ preventScroll: true });
+        first.scrollIntoView({ block: "start" });
+      }
       return;
     }
 
@@ -1612,8 +1676,10 @@ function bindControls() {
       state.compendiumDlcFilter = "all";
       state.compendiumTierFilter = "all";
       state.compendiumUnlockFilter = "all";
-      state.compendiumVisibleCount = 24;
+      firstCompendiumPage();
       renderCompendium();
+      syncCompendiumHash();
+      $("#compendium-filter-dlc").focus();
       scheduleDraftSave();
     }
   });
@@ -1630,16 +1696,23 @@ function bindControls() {
 
   $(".compendium-panel").addEventListener("change", (event) => {
     const target = event.target;
-    if (!target.id.startsWith("compendium-filter-")) return;
-    if (state.compendiumTarget) {
-      state.compendiumTarget = "";
-      syncCompendiumHash();
+    if (target.matches(".weapon-import select")) {
+      const tier = target.selectedOptions[0]?.text;
+      for (const row of target.closest(".compendium-card").querySelectorAll("tr[data-tier]")) {
+        if (row.dataset.tier === tier) row.setAttribute("aria-current", "true");
+        else row.removeAttribute("aria-current");
+      }
+      return;
     }
+    if (!target.id.startsWith("compendium-filter-")) return;
+    state.compendiumTarget = "";
     if (target.id === "compendium-filter-dlc") state.compendiumDlcFilter = target.value;
     if (target.id === "compendium-filter-tier") state.compendiumTierFilter = target.value;
     if (target.id === "compendium-filter-unlock") state.compendiumUnlockFilter = target.value;
-    state.compendiumVisibleCount = 24;
+    firstCompendiumPage();
     renderCompendium();
+    syncCompendiumHash();
+    document.getElementById(target.id)?.focus({ preventScroll: true });
     scheduleDraftSave();
   });
 
@@ -1841,83 +1914,12 @@ function render() {
   }
 }
 
-// 构建产物会生成 data/manifest.json（逻辑名 -> 内容哈希路径）。
-// 本地 dev-server 直接服务源码、无 manifest，回退到稳定文件名。
-// 两者都不再用 no-store：哈希资源走浏览器长期缓存，manifest 走短缓存。
-let manifestPromise = null;
-function loadManifest() {
-  if (!manifestPromise) {
-    const request = fetch("/data/manifest.json", { cache: "no-cache" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((manifest) => {
-        const valid = Object.keys(DATASET_VALIDATORS).every((key) => {
-          const path = manifest?.files?.[`official-${key}.json`];
-          return typeof path === "string" && /^\/?data\/official-[\w.-]+\.json$/.test(path);
-        });
-        if (valid) return manifest;
-        if (manifestPromise === request) manifestPromise = null;
-        return null;
-      })
-      .catch(() => {
-        if (manifestPromise === request) manifestPromise = null;
-        return null;
-      });
-    manifestPromise = request;
-  }
-  return manifestPromise;
-}
-
-// P2-1：四个官方数据文件载入后先做 schema 校验（validateOfficial*），
-// 通过才写入 state；校验失败按加载失败处理（降级/错误态），避免畸形数据进入页面。
-const DATASET_VALIDATORS = {
-  catalog: validateOfficialCatalog,
-  localization: validateOfficialLocalization,
-  unlocks: validateOfficialUnlocks,
-  // 键名必须与 loadDataFile 的派生规则一致（"official-effect-decoding.json" → "effect-decoding"）。
-  "effect-decoding": validateOfficialEffectDecoding,
-};
-
-async function loadDataFile(logicalName, fallbackPath) {
-  const manifest = await loadManifest();
-  const path = manifest?.files?.[logicalName] ?? fallbackPath;
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${path}`);
-  const data = await response.json();
-  const dataset = logicalName.replace("official-", "").replace(".json", "");
-  const validation = DATASET_VALIDATORS[dataset](data);
-  if (!validation.ok) {
-    throw new Error(`数据校验失败：${validation.errors.slice(0, 3).join("；")}`);
-  }
-  return data;
-}
-
-// P2-1：把加载异常转成用户可读的错误说明（用于错误态 / 降级横幅展示）。
-function describeLoadError(error) {
-  if (error instanceof TypeError) return "网络错误";
-  if (error instanceof SyntaxError) return "数据格式错误";
-  if (error instanceof Error && error.message) return error.message;
-  return "未知错误";
-}
-
-const DATASETS = {
-  catalog: ["officialCatalog", "official-catalog.json"],
-  localization: ["officialLocalization", "official-localization.json"],
-  unlocks: ["officialUnlocks", "official-unlocks.json"],
-  effectDecoding: ["officialEffectDecoding", "official-effect-decoding.json"],
-};
-
-function pageDatasets() {
-  if (state.activePage === "compendium") return ["catalog", "localization", "unlocks"];
-  if (state.activePage === "guide") return ["catalog", "localization", "effectDecoding"];
-  return state.weapon.recordId ? ["localization", "catalog"] : ["localization"];
-}
-
 async function loadDataset(key) {
   const [field, file] = DATASETS[key];
   state[`${key}LoadState`] = "loading";
   state[`${key}LoadError`] = "";
   try {
-    state[field] = await loadDataFile(file, `/data/${file}`);
+    state[field] = await loadDataFile(file);
     state[`${key}LoadState`] = "loaded";
   } catch (error) {
     console.warn(`Failed to load ${file}`, error);
@@ -1933,19 +1935,19 @@ async function loadDataset(key) {
     renderWeaponSource();
     return;
   }
-  const needed = pageDatasets();
+  const needed = pageDatasets(state);
   if (needed.includes(key) && !failedDatasetNames(needed, "loading").length) renderActivePageContent();
 }
 
 function ensurePageData() {
-  for (const key of pageDatasets()) {
+  for (const key of pageDatasets(state)) {
     if (state[`${key}LoadState`] === "idle") loadDataset(key);
   }
 }
 
 function retryDataLoad(dataset) {
   if (state[`${dataset}LoadState`] !== "error") return;
-  manifestPromise = null;
+  invalidateManifest();
   for (const key of Object.keys(DATASETS)) {
     if (state[`${key}LoadState`] === "error") loadDataset(key);
   }
@@ -2135,6 +2137,8 @@ function undoLast() {
 // P2-3：一键恢复默认——清除草稿并把模拟器相关状态全部重置为默认值。
 function resetStateToDefaults() {
   state.activePage = "simulator";
+  firstCompendiumPage();
+  state.compendiumTarget = "";
   state.compendiumPage = "overview";
   state.compendiumTab = "characters";
   state.compendiumSearch = "";
@@ -2157,6 +2161,7 @@ function resetStateToDefaults() {
   state.strategyPreference = "stable";
   state.simulatorCharacter = "ranger";
   state.simulatorMode = "basic";
+  openAdvancedGroups.clear();
   state.invalidFields = {};
 }
 
@@ -2190,7 +2195,7 @@ bindControls();
 const saved = loadDraft();
 if (saved.ok) {
   applyDraft(state, saved.draft);
-  if (!location.hash) history.replaceState(null, "", `#${state.activePage}`);
+  if (!location.hash) history.replaceState(null, "", state.activePage === "compendium" ? compendiumHash(state) : `#${state.activePage}`);
 }
 navigate();
 checkOcrAvailability();

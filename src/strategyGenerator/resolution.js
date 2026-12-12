@@ -60,6 +60,7 @@ export function localizationForNameKey(localization, nameKey) {
 }
 
 export function uniqueOfficialNameKeys(catalog, kind) {
+  if (catalog?.byKind instanceof Map) return [...(catalog.byKind.get(kind)?.keys() ?? [])];
   return [
     ...new Set(
       (catalog?.records ?? [])
@@ -248,30 +249,26 @@ export function entryAllowedByOptions(entry, options) {
 }
 
 // 先按记录过滤，再汇总可用阶级、价格、套装及场景评分。
-export function allowedWeaponRecords(catalog, plan) {
+export function allowedCatalogRecords(catalog, plan) {
   const rules = officialCharacterEffects(plan);
   const noSlots = rules.some((e) => e.key === "weapon_slot" && e.value === 0);
   const noMelee = rules.some((e) => e.key === "no_melee_weapons" && e.value > 0);
   const noRanged = rules.some((e) => e.key === "no_ranged_weapons" && e.value > 0);
   const min = rules.find((e) => e.key === "min_weapon_tier")?.value ?? -Infinity;
   const max = rules.find((e) => e.key === "max_weapon_tier")?.value ?? Infinity;
-  // 过滤不可用的武器阶级。
-  return catalog.records.filter((r) => r.kind !== "weapon" || (
-    !noSlots && !(noMelee && r.weaponType === 0) && !(noRanged && r.weaponType === 1)
-    && !(r.tier < min || r.tier > max)
-  ));
-}
-
-// 非掉落的孵化中间态、已使用物品与异变产物只在图鉴展示。
-export function allowedItemRecords(catalog, plan) {
-  const rules = officialCharacterEffects(plan);
   const mecaOnly = rules.some((effect) => effect.key === "meca_only");
   const mutantOnly = rules.some((effect) => effect.key === "mutant_only");
-  return catalog.records.filter((r) => r.kind !== "item" || (
-    !(r.sourcePackage === "primalDread" && r.canBeLooted === false)
-    && !(mecaOnly && r.evolutionRoute === "mutant")
-    && !(mutantOnly && r.evolutionRoute === "meca")
-  ));
+  return catalog.records.filter((record) => {
+    if (record.kind === "weapon") {
+      return !noSlots && !(noMelee && record.weaponType === 0) && !(noRanged && record.weaponType === 1)
+        && !(record.tier < min || record.tier > max);
+    }
+    if (record.kind !== "item") return true;
+    // 孵化中间态、使用后的扫描仪与异变产物只在图鉴展示。
+    return !(record.sourcePackage === "primalDread" && record.canBeLooted === false)
+      && !(mecaOnly && record.evolutionRoute === "mutant")
+      && !(mutantOnly && record.evolutionRoute === "meca");
+  });
 }
 
 export function entryAllowedByCharacter(entry, plan) {

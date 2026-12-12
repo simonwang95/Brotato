@@ -6,23 +6,23 @@
 
 当前页面支持：
 
-- 角色：来自 `src/strategyData.js` 的 `CHARACTER_GUIDES`。
+- 角色：来自 `src/strategyData/index.js` 的 `CHARACTER_GUIDES`。
 - 模式：20 关通关 / 无尽模式。
 - 危险等级：危险 0 / 3 / 5，用于提高生存类第 20 关目标。
-- DLC：允许 DLC / 仅原版，用官方目录的 `sourcePackage` 过滤。
+- DLC 可选全部、仅原版、原版加深海魔怪、原版加 Primal Dread。筛选依据为官方目录的 `sourcePackage`。
 - 稀有解锁物：允许解锁物 / 只看默认池，用官方目录的 `unlockedByDefault` 过滤。
 - 偏好：稳健通关、极限输出、工程流、元素流、远程流、近战流，用关键词、武器/道具标签和路线标签调整推荐排序。
 
 ## 数据来源
 
-- 手写攻略数据：`src/strategyData.js`。
+- 手写攻略数据：`src/strategyData/index.js`。
 - 官方武器/道具目录：`data/official-catalog.json`。
 - 官方武器/道具中文名：`data/official-localization.json`。
 - 官方角色解锁映射：`data/official-unlocks.json`。
 - 生成的角色解锁模块：`src/officialUnlocks.js`，由 `npm run extract:unlocks` 从上述 JSON 单向同步。
 - 效果解码边界清单：`data/official-effect-decoding.json`。
 - 目录匹配逻辑：`src/officialCatalog.js`。
-- 生成逻辑：`src/strategyGenerator.js`。
+- 生成逻辑：`src/strategyGenerator/index.js`。
 
 手写推荐负责策略判断；官方目录负责校验来源、阶数、价格、默认解锁和掉落池状态。
 新增角色如果尚未逐条校验解锁条件，`unlock` 必须保守标注为待校验，不能猜测为默认可用。
@@ -31,7 +31,7 @@
 
 - `data/official-catalog.json` 先提供完整角色/武器/道具 `nameKey`、来源包、阶数、价格、套装和效果路径。
 - `data/official-localization.json` 维护 `nameKey -> 官方中文名`，由本机安装包的英文/中文 translation 资源合并生成。
-- `src/strategyData.js` 只维护当前策略会引用到的类型、定位、路线说明和推荐理由；角色 `unlock` 文案统一由 `data/official-unlocks.json` 生成 `src/officialUnlocks.js`，避免手写攻略文案和官方静态条件漂移。
+- `src/strategyData/index.js` 只维护当前策略会引用到的类型、定位、路线说明和推荐理由；角色 `unlock` 文案统一由 `data/official-unlocks.json` 生成 `src/officialUnlocks.js`，避免手写攻略文案和官方静态条件漂移。
 - `data/official-unlocks.json` 由 `npm run extract:unlocks` 从安装包静态 challenge / achievement 资源生成。该数据不读取玩家存档，不受本机解锁进度影响。原版 CSV 未覆盖的描述会按 `descriptionKey` 查询简中 `PHashTranslation`，并用 challenge 的 `value`、`stat`、`additional_args` 展开占位符。当前 59 条记录全部有 `verified-static-text` 简中条件。
 - 静态文本非空不代表语义必然正确。若同一条 challenge 的官方英文和简中条件明确冲突，抽取器会在记录的 `textCorrection` 中保留原始简中、英文条件和纠正原因，再由同一份 JSON 生成攻略文案；当前已审计 `chal_hungry` 的 consumables/武器冲突。
 - `data/official-unlock-pending.json` 由 `npm run unlocks:pending` 从 `data/official-unlocks.json` 的 `pending-text` 记录派生。当前清单为 0 条；后续新增但无法可靠读取的文本仍会保留 source package、官方角色 key、攻略维护状态、challenge key、数值和核验动作。
@@ -116,7 +116,7 @@ CI 用 PR 的基线提交或推送前的提交检查空白与数据变化。有�
 
 `npm run verify:recommendations` 固定检查 Lucky、Knight、Ghost、Engineer、Beast Master 在普通 20 波和无尽模式下的前 5 武器、前 8 道具，并扫描全部角色，禁止输出误导性的 `触发伤害 0 DPS`。评分调整导致基线变化时，应先逐条审查推荐理由，再有意识地更新测试基线。
 
-推荐武器和关键道具必须带属性说明。当前由 `src/strategyGenerator.js` 根据武器标签、武器类型和道具定位自动生成；后续精修时可以在数据层加入手写 `statNote` 覆盖。
+推荐武器和关键道具必须带属性说明。当前由 `src/strategyGenerator/index.js` 根据武器标签、武器类型和道具定位自动生成；后续精修时可以在数据层加入手写 `statNote` 覆盖。
 
 推荐武器必须考虑武器套装：
 
@@ -155,7 +155,13 @@ CI 用 PR 的基线提交或推送前的提交检查空白与数据变化。有�
 - `Vagabond（浪客）`：套装切换和多路线适配。
 - `Vampire（吸血鬼）`：生命消耗、治疗与伤害转换路线。
 
-DLC 角色的官方中文名来自本机安装包中的两套 DLC 数据；默认/需解锁状态已用官方目录校验。`npm run extract:unlocks` 会映射 DLC challenge 奖励角色，并按 Godot `OptimizedTranslation` 的双哈希查表规则读取未压缩简中消息。当前 54 条静态角色挑战均已得到 verified-static-text；Beast Master 与 Wounded 已同步精确条件并完成宠物流/一击即死攻略模板。`Giant（巨人）` 当前不在 base+DLC 官方角色目录中，缺口证据记录在 `data/official-character-catalog-gaps.json`；图鉴和校验报告保留该证据，默认角色选择 API 则隐藏它。
+DLC 角色的官方中文名来自本机安装包中的两套 DLC 数据；默认/需解锁状态已用官方目录校验。`npm run extract:unlocks` 会映射 DLC challenge 奖励角色，并按 Godot `OptimizedTranslation` 的双哈希查表规则读取未压缩简中消息。当前 59 条静态角色挑战均已得到 verified-static-text；Beast Master 与 Wounded 已同步精确条件并完成宠物流/一击即死攻略模板。`Giant（巨人）` 当前不在 base+DLC 官方角色目录中，缺口证据记录在 `data/official-character-catalog-gaps.json`；图鉴和校验报告保留该证据，默认角色选择 API 则隐藏它。
+
+## 推荐性能复核
+
+生成攻略时先过滤角色不可用的记录，再按类型和 `nameKey` 建索引。索引只在当次计算中使用，切换角色、DLC 或替换目录时重新生成。
+
+2026-12-13 使用 Node 24、相同的 1.2.0.6 目录与默认设置，依次生成 74 个角色的普通与无尽攻略。每个版本连续跑三轮，148 组总耗时的中位数从 1,348 毫秒降到 1,105 毫秒。每轮均生成 1,139 张可带入武器卡。该结果是本机生成器测量，未包含网络或浏览器绘制。
 
 ## Lucky（幸运星）规则
 

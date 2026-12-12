@@ -128,35 +128,38 @@ export function renderGuideCatalogLink(kind, title, cnName, subtitle, official) 
   `;
 }
 
-export function renderWeaponTierTable(entry) {
+export function renderWeaponTierTable(entry, preferredTier) {
   if (!entry.weaponTierRows?.length) {
     return renderList(entry.detailedAttributes, "compact-list");
   }
 
+  const tiers = entry.weaponTierRows;
+  const selected = tiers.find((row) => row.tier === `T${preferredTier + 1}`) ?? tiers[0];
   return `
+    <small class="tier-scroll-hint">左右滑动表格查看缩放、穿透与弹射</small>
     <div class="weapon-tier-table-wrap" role="region" aria-label="${escapeHtml(`${entry.enName}（${entry.cnName}）武器等级表`)}" tabindex="0">
       <table class="weapon-tier-table">
         <thead>
           <tr>
-            <th>等级</th>
-            <th>价格</th>
-            <th>伤害</th>
-            <th>冷却</th>
-            <th>暴击</th>
-            <th>范围</th>
-            <th>击退</th>
-            <th>缩放</th>
-            <th>投射</th>
-            <th>穿透/保留</th>
-            <th>弹射/保留</th>
+            <th scope="col">等级</th>
+            <th scope="col">价格</th>
+            <th scope="col">伤害</th>
+            <th scope="col">冷却</th>
+            <th scope="col">暴击</th>
+            <th scope="col">范围</th>
+            <th scope="col">击退</th>
+            <th scope="col">缩放</th>
+            <th scope="col">投射</th>
+            <th scope="col">穿透/保留</th>
+            <th scope="col">弹射/保留</th>
           </tr>
         </thead>
         <tbody>
           ${entry.weaponTierRows
             .map(
               (row) => `
-                <tr>
-                  <th>${escapeHtml(row.tier)}</th>
+                <tr data-tier="${escapeHtml(row.tier)}"${row === selected ? ' aria-current="true"' : ""}>
+                  <th scope="row">${escapeHtml(row.tier)}</th>
                   <td>${escapeHtml(row.price || "-")}</td>
                   <td>${escapeHtml(row.damage || "-")}</td>
                   <td>${escapeHtml(row.cooldown || "-")}</td>
@@ -222,11 +225,11 @@ export function renderWeaponImport(records, source, preferredTier) {
   </div>`;
 }
 
-export function renderCatalogCompendiumCard(entry, kindLabel, preferredTier) {
+export function renderCatalogCompendiumCard(entry, kindLabel, preferredTier, showDetails = false) {
   const tags = [
     entry.strategyType,
     ...entry.strategyTags,
-    `${entry.effectCount} 个效果资源`,
+    entry.effectCount ? `${entry.effectCount} 个效果资源` : "",
     entry.isCursedLabel,
   ].filter(Boolean);
 
@@ -246,20 +249,20 @@ export function renderCatalogCompendiumCard(entry, kindLabel, preferredTier) {
       </div>
       <dl class="compendium-meta">
         <div><dt>官方状态</dt><dd>${escapeHtml(`${entry.unlockLabel}，${entry.lootLabel}`)}</dd></div>
-        <div><dt>策略解锁</dt><dd>${escapeHtml(entry.strategyUnlock)}</dd></div>
+        ${entry.strategyEntry ? `<div><dt>策略解锁</dt><dd>${escapeHtml(entry.strategyUnlock)}</dd></div>` : ""}
         <div><dt>套装</dt><dd class="pill-list">${renderPills(entry.setLabels)}</dd></div>
         <div><dt>标签</dt><dd class="pill-list">${renderPills(tags)}</dd></div>
       </dl>
-      <details class="compendium-card-detail" open>
+      <details class="compendium-card-detail"${showDetails ? " open" : ""}>
         <summary>展开详细属性与功能说明</summary>
         <dl class="compendium-meta compendium-meta-detail">
-          <div><dt>详细属性</dt><dd>${entry.weaponTierRows?.length ? renderWeaponTierTable(entry) : renderList(entry.detailedAttributes, "compact-list")}</dd></div>
+          <div><dt>详细属性</dt><dd>${entry.weaponTierRows?.length ? renderWeaponTierTable(entry, preferredTier) : renderList(entry.detailedAttributes, "compact-list")}</dd></div>
           ${
             entry.setBonuses?.length
               ? `<div><dt>套装加成</dt><dd>${renderSetBonusBlock(entry)}</dd></div>`
               : ""
           }
-          <div><dt>功能说明</dt><dd>${escapeHtml(entry.strategyStatNote || "待补策略说明")}</dd></div>
+          ${entry.strategyStatNote ? `<div><dt>功能说明</dt><dd>${escapeHtml(entry.strategyStatNote)}</dd></div>` : ""}
         </dl>
       </details>
       ${kindLabel === "武器" ? renderWeaponImport(entry.weaponRecords, "compendium", preferredTier) : ""}
@@ -347,7 +350,7 @@ export function breakdownRows(result) {
     .map(
       ([label, value]) => `
         <tr>
-          <th>${label}</th>
+          <th scope="col">${label}</th>
           <td>${formatNumber(value)}</td>
         </tr>
       `,
@@ -397,7 +400,7 @@ export function scenarioRows(result) {
     .map(
       ([label, value, kind]) => `
         <tr>
-          <th>${escapeHtml(label)}</th>
+          <th scope="col">${escapeHtml(label)}</th>
           <td>${formatScenarioCell(value, kind)}</td>
         </tr>
       `,

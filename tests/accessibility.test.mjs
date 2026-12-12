@@ -209,8 +209,12 @@ if (loadmoreText) {
   if (info) {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(300);
-    const nextText = await page.locator("[data-compendium-loadmore]").first().innerText().catch(() => "");
-    check(nextText !== loadmoreText, "Enter 加载更多后计数更新", `${loadmoreText} -> ${nextText}`);
+    check(await page.locator(".compendium-card").count() === 48, "Enter 加载更多后显示 48 张卡片");
+    check(await page.evaluate(() => document.activeElement === document.querySelectorAll(".compendium-card")[24]), "焦点落到首张新增卡片");
+    const turn = page.locator('[data-compendium-page="2"]').first();
+    await turn.focus();
+    await page.keyboard.press("Enter");
+    check(await page.evaluate(() => document.activeElement === document.querySelector(".compendium-card")), "翻页后焦点移至新页首条");
   }
 } else {
   check(true, "武器条目未超过单页数量，跳过加载更多");

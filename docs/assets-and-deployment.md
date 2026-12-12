@@ -10,7 +10,7 @@
 
 `data/official-catalog.json` 已包含：
 
-- `iconResourcePath`：官方资源包里的 icon 路径，例如 `res://items/all/cyberball/cyberball_icon.png`。
+- `iconResourcePath`：官方资源包里的 icon 路径，例如 `res://items/all/00_base_game/cyberball/cyberball_icon.png`。
 - `expectedImageAssetPath`：导出到项目内的目标路径，例如 `data/assets/items/item_cyberball.webp`。
 - `imageAssetPath`：运行时实际可用图片路径。已提取成功的条目会写入项目本地 WebP 路径，页面不会读取安装目录。
 
@@ -18,7 +18,9 @@
 
 - `data/official-catalog.json`
 - `data/official-localization.json`
-- `src/*.js`
+- `data/official-unlocks.json`
+- `data/official-effect-decoding.json`
+- `src/**/*.js`
 - `styles.css`
 - 已导出的 `data/assets/**/*.webp`
 
@@ -33,11 +35,15 @@
 4. 更新 catalog 中对应条目的 `imageAssetPath`。
 5. 图鉴 UI 只在 `imageAssetPath` 非空时渲染 `<img>`，否则显示占位。
 
-重新生成顺序：
+6. `npm run build` 只在 `public/` 中合并字节相同的图标，同时改写 JSON 和 HTML 中的引用。1.2.0.6 目录的 689 条记录共用 463 份图片，开发目录仍保留每条记录的独立路径。
+
+完整重新生成并核对数据
 
 ```bash
-npm run extract:catalog
-npm run extract:assets
+npm run extract:all
+npm run verify:effects
+npm run build
+npm run verify:build
 ```
 
 ## 部署规则

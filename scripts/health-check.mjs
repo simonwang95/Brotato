@@ -19,6 +19,7 @@
 //
 // 任一关键资源失败即以非零退出码结束，可作为发布后门禁。
 
+import { BROWSER_SRC_FILES as JS_MODULES } from "./browser-modules.mjs";
 import { fileURLToPath } from "node:url";
 
 function parseArgs(argv) {
@@ -145,17 +146,6 @@ else {
 console.log("\n核心 JS 模块（版本目录）");
 const jsDirMatch = /^(\/src\/v[^/]+)\//.exec(scriptPath ?? "");
 const jsDir = jsDirMatch ? jsDirMatch[1] : null;
-// P2-5：模块列表为相对路径（strategyData / strategyGenerator 已拆分为子目录）。
-const JS_MODULES = [
-  "app.js", "ui/simulatorParse.js", "ui/ocrAdapter.js", "ui/render.js", "calculator.js", "fieldSchema.js", "scenarioCalculator.js", "compendium/labels.js", "compendium/format.js", "compendium/build.js", "compendium/index.js",
-  "scenarioData.js", "officialCatalog.js", "officialUnlocks.js",
-  "renderUtils.js", "imageValidation.js", "weaponImport.js", "textParse.js", "dataValidation.js", "statePersistence.js",
-  "strategyData/options.js", "strategyData/weapons.js", "strategyData/items.js",
-  "strategyData/seedPlans.js", "strategyData/characterGuides.js", "strategyData/index.js",
-  "strategyGenerator/access.js", "strategyGenerator/resolution.js", "strategyGenerator/tags.js",
-  "strategyGenerator/effects.js", "strategyGenerator/scoring.js", "strategyGenerator/evidence.js",
-  "strategyGenerator/format.js", "strategyGenerator/index.js",
-];
 if (jsDir) {
   for (const module of JS_MODULES) {
     await check(`模块 ${module}`, `${jsDir}/${module}`);

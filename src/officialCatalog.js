@@ -32,10 +32,23 @@ export function getOfficialNameKey(kind, entry) {
   return entry.officialNameKey ?? toOfficialNameKey(prefix, entry.name);
 }
 
+// 在角色限制生效后建立局部索引，保证不同角色、阶级和新数据集之间不会复用旧记录。
+export function indexCatalog(catalog, records) {
+  const byKind = new Map();
+  for (const record of records) {
+    if (!byKind.has(record.kind)) byKind.set(record.kind, new Map());
+    const byName = byKind.get(record.kind);
+    if (!byName.has(record.nameKey)) byName.set(record.nameKey, []);
+    byName.get(record.nameKey).push(record);
+  }
+  return { ...catalog, records, byKind };
+}
+
 export function findOfficialRecords(catalog, kind, entry) {
   if (!catalog?.records) return [];
 
   const nameKey = getOfficialNameKey(kind, entry);
+  if (catalog.byKind instanceof Map) return catalog.byKind.get(kind)?.get(nameKey) ?? [];
   return catalog.records.filter((record) => record.kind === kind && record.nameKey === nameKey);
 }
 

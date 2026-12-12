@@ -14,6 +14,45 @@ import {
 import { DEFAULT_STATS, DEFAULT_WEAPON, DEFAULT_ITEM_DELTA } from "../src/calculator.js";
 import { DEFAULT_COMBAT_CONTEXT } from "../src/scenarioData.js";
 
+import { compendiumHash, compendiumWindow, parseCompendiumHash } from "../src/ui/compendiumRoute.js";
+
+// 首屏预览与展开后的分页必须覆盖所有条目，不重复也不遗漏。
+for (const total of [0, 1, 24, 25, 48, 49, 96, 288]) {
+  const first = compendiumWindow(total, 1, false);
+  assert.equal(first.end, Math.min(24, total));
+  assert.equal(first.canExpand, total > 24);
+  let cursor = 0;
+  for (let n = 1; n <= first.pages; n++) {
+    const page = compendiumWindow(total, n, true);
+    assert.equal(page.start, cursor);
+    assert.ok(page.end - page.start <= 48);
+    cursor = page.end;
+  }
+  assert.equal(cursor, total);
+  assert.equal(compendiumWindow(total, 999, true).page, first.pages);
+}
+{
+  const restored = {};
+  const state = makeState({
+    activePage: "compendium", compendiumPage: "detail", compendiumPageNumber: 2,
+    compendiumSearch: "A+B ? & 中文", compendiumDlcFilter: "primalDread",
+  });
+  applyDraft(restored, validateDraft(collectDraft(state)).draft);
+  const { tabId, ...route } = parseCompendiumHash(compendiumHash(restored));
+  assert.equal(tabId, "weapons");
+  for (const key of Object.keys(route)) assert.equal(route[key], restored[key], key);
+  const direct = parseCompendiumHash("#compendium/weapons?id=WEAPON_SHOVEL&dlc=official&tier=2&page=6");
+  assert.equal(direct.compendiumDlcFilter, "all");
+  assert.equal(direct.compendiumTierFilter, "all");
+  assert.equal(direct.compendiumPageNumber, 1);
+  const invalid = parseCompendiumHash("#compendium/items?id=WEAPON_SHOVEL&dlc=other&tier=-1&unlock=x&page=-2");
+  assert.equal(invalid.compendiumTarget, "");
+  assert.equal(invalid.compendiumDlcFilter, "all");
+  assert.equal(invalid.compendiumTierFilter, "all");
+  assert.equal(invalid.compendiumUnlockFilter, "all");
+  assert.equal(invalid.compendiumPageNumber, 1);
+}
+
 // 第 16 个缩放字段追加后，原 15 位 v2 链接保留护甲并清零生命再生。
 {
   const sc = [...Array(14).fill(0), 47];

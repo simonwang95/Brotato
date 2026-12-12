@@ -37,7 +37,7 @@
 - Root Directory：仓库根目录。
 - Build Command：`npm run build`。
 - Output Directory：`public`。
-- Install Command：不需要依赖时可留空；如果 Vercel 要求安装，默认 `npm install` 也可以。
+- Install Command 使用 `npm ci --include=dev`，构建压缩需要锁文件中的 esbuild。
 - Node.js Version：建议 20.x 或更高。
 - `vercel.json` 为 `api/parse-screenshot.js` 设置 `maxDuration: 300`，兼容当前 Vercel 套餐限制。
 - `vercel.json` 对全部响应发送同源 Content-Security-Policy（`script-src 'self'` 等，无 `unsafe-inline`），与 `index.html` 的 CSP meta 一致。
