@@ -3,6 +3,7 @@ import { WEAPON_SET_LABELS } from "../officialCatalog.js";
 export const SOURCE_LABELS = {
   base: "原版",
   abyssalTerrors: "深海魔怪",
+  primalDread: "Primal Dread",
 };
 
 export const STAT_LABELS = {
@@ -14,6 +15,7 @@ export const STAT_LABELS = {
   stat_engineering: "工程学",
   stat_harvesting: "收获",
   stat_hp_regeneration: "生命再生",
+  stat_evolution: "进化",
   stat_lifesteal: "生命窃取",
   stat_luck: "幸运",
   stat_curse: "诅咒",

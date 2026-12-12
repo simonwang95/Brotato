@@ -6,7 +6,7 @@ import {
   getUncompressedOptimizedMessage,
   parseOptimizedTranslation,
 } from "./optimized-translation.mjs";
-import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { buildSourceMetadata, hasBundledDlc } from "./extraction-metadata.mjs";
 import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
 import {
   EXTRACTION_SCHEMA_VERSION,
@@ -277,10 +277,16 @@ export function extractLocalization({ installDir: dir, catalog, partial = false 
     { id: "base", path: join(dir, "Brotato.app/Contents/Resources/Brotato.pck") },
     { id: "abyssalTerrors", path: join(dir, "BrotatoAbyssalTerrors.pck") },
   ];
-  const loadedPackages = inputs
-    .filter((input) => existsSync(input.path))
-    .map((input) => ({ ...input, ...readPck(input.path) }));
-  const missingPackages = inputs
+  const loadedPackages = [];
+  let bundled = false;
+  for (const input of inputs) {
+    if (!existsSync(input.path)) continue;
+    const pkg = readPck(input.path);
+    loadedPackages.push({ ...input, ...pkg });
+    bundled = input.id === "base" && hasBundledDlc(new Set(pkg.files.map((file) => file.path)));
+    if (bundled) break;
+  }
+  const missingPackages = bundled ? [] : inputs
     .filter((input) => !loadedPackages.some((pkg) => pkg.id === input.id))
     .map((input) => input.id);
 
@@ -315,7 +321,7 @@ export function extractLocalization({ installDir: dir, catalog, partial = false 
   catalogKeys(catalog).forEach((entry) => {
     const directName = (locale) => {
       for (const sourcePackage of entry.sourcePackages) {
-        const translation = keyedTranslations.get(sourcePackage)?.[locale];
+        const translation = keyedTranslations.get(bundled ? "base" : sourcePackage)?.[locale];
         const value = getUncompressedOptimizedMessage(translation, entry.nameKey);
         if (value) return value;
       }
@@ -380,7 +386,7 @@ export function extractLocalization({ installDir: dir, catalog, partial = false 
 
   const localization = {
     schemaVersion: EXTRACTION_SCHEMA_VERSION,
-    sourceMetadata: buildSourceMetadata(dir, inputs),
+    sourceMetadata: buildSourceMetadata(dir, loadedPackages),
     packages: loadedPackages.map((sourcePackage) => ({
       id: sourcePackage.id,
       file: basename(sourcePackage.path),

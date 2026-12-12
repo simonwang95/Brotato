@@ -22,6 +22,7 @@ import {
 } from "./access.js";
 import {
   allowedWeaponRecords,
+  allowedItemRecords,
   buildOfficialItemCandidate,
   buildOfficialWeaponCandidate,
   entryAllowedByCharacter,
@@ -1090,12 +1091,16 @@ export function generateStrategyGuide(characterId, modeId = "normal20", options 
   const manualWeapons = plan.recommendedWeapons
     .map((entry) => resolveWeapon(entry, weaponCatalog))
     .filter((entry) => !weaponCatalog || entry.official.found);
-  const manualItems = plan.keyItems.map((entry) => resolveItem(entry, options.officialCatalog));
+  const itemCatalog = options.officialCatalog
+    ? { ...options.officialCatalog, records: allowedItemRecords(options.officialCatalog, scoringPlan) }
+    : null;
+  const manualItems = plan.keyItems.map((entry) => resolveItem(entry, itemCatalog))
+    .filter((entry) => !itemCatalog || entry.official.found);
   const weaponPool = weaponCatalog
     ? expandOfficialWeaponPool(manualWeapons, { ...options, officialCatalog: weaponCatalog }, scoringPlan)
     : manualWeapons;
   const itemPool = options.officialCatalog
-    ? expandOfficialItemPool(manualItems, options, scoringPlan)
+    ? expandOfficialItemPool(manualItems, { ...options, officialCatalog: itemCatalog }, scoringPlan)
     : manualItems;
   // P1-9：从效果解码 manifest 构建 nameKey -> 最差解码状态 映射，
   // 让待解码/部分解码的候选被标注不确定性，而非展示为精确收益。

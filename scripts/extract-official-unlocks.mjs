@@ -6,7 +6,7 @@ import {
   getUncompressedOptimizedMessage,
   parseOptimizedTranslation,
 } from "./optimized-translation.mjs";
-import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { buildSourceMetadata, hasBundledDlc } from "./extraction-metadata.mjs";
 import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
 import { EXTRACTION_SCHEMA_VERSION, validateUnlocks } from "./validate-extraction.mjs";
 
@@ -319,7 +319,8 @@ function extractCharacterUnlocks(
       return {
         characterId,
         challengeId,
-        sourcePackage,
+        sourcePackage: path.startsWith("res://dlcs/dlc_2/") ? "primalDread"
+          : path.startsWith("res://dlcs/dlc_1/") ? "abyssalTerrors" : sourcePackage,
         challengePath: path,
         rewardPath: reward,
         nameKey: getString(block, "name"),
@@ -363,8 +364,9 @@ export function extractUnlocks({ installDir: dir, partial = false } = {}) {
     };
   }
 
-  // 默认 DLC 包也是必需的：缺少时正式抽取失败
-  if (!partial && !existsSync(dlcPath)) {
+  const baseFiles = readPck(basePath);
+  const bundled = hasBundledDlc(baseFiles);
+  if (!partial && !bundled && !existsSync(dlcPath)) {
     return {
       unlocks: null,
       error: `缺少必需的输入包：${dlcPath}（使用 --partial 可仅用 base 抽取）`,
@@ -372,7 +374,6 @@ export function extractUnlocks({ installDir: dir, partial = false } = {}) {
     };
   }
 
-  const baseFiles = readPck(basePath);
   const packages = [
     {
       id: "base",
@@ -381,7 +382,7 @@ export function extractUnlocks({ installDir: dir, partial = false } = {}) {
     },
   ];
 
-  if (existsSync(dlcPath)) {
+  if (!bundled && existsSync(dlcPath)) {
     const dlcFiles = readPck(dlcPath);
     packages.push({
       id: "abyssalTerrors",
@@ -395,7 +396,7 @@ export function extractUnlocks({ installDir: dir, partial = false } = {}) {
     schemaVersion: EXTRACTION_SCHEMA_VERSION,
     sourceMetadata: buildSourceMetadata(dir, [
       { id: "base", path: basePath },
-      { id: "abyssalTerrors", path: dlcPath },
+      ...(!bundled ? [{ id: "abyssalTerrors", path: dlcPath }] : []),
     ]),
     generatedFrom: packages.map(({ id, file }) => ({ id, file })),
     note:

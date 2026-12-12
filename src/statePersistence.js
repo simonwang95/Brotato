@@ -31,7 +31,7 @@ const ROUNDING_MODES = ["none", "floor", "round", "ceil"];
 const SIMULATOR_MODES = ["basic", "advanced"];
 const PAGE_IDS = ["guide", "compendium", "simulator"];
 const COMPENDIUM_TAB_IDS = ["characters", "weapons", "items"];
-const COMPENDIUM_DLC_FILTERS = ["all", "official", "dlc"];
+const COMPENDIUM_DLC_FILTERS = ["all", "official", "dlc", "abyssalTerrors", "primalDread"];
 const COMPENDIUM_TIER_FILTERS = ["all", "0", "1", "2", "3"];
 const COMPENDIUM_UNLOCK_FILTERS = ["all", "unlocked", "locked"];
 
@@ -370,7 +370,8 @@ export function parseShareHash(hash, base = defaultDraft()) {
     if (value === null || value === "") return;
     const entries = Object.values(schemas);
     const parts = value.split(",");
-    const oldGroup = legacy && parts.length === LEGACY_LENGTHS[key];
+    // 1.2.0.6 在 v2 分享链接的第 16 位追加生命再生缩放。
+    const oldGroup = legacy ? parts.length === LEGACY_LENGTHS[key] : key === "sc" && parts.length === 15;
     if (!oldGroup && parts.length !== entries.length) {
       errors.push(`参数 ${key} 有 ${parts.length} 个值，期望 ${entries.length} 个，已忽略`);
       return;

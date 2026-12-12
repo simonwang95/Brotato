@@ -1,6 +1,36 @@
-// P2-5：strategyData 按域拆分 —— 本文件为 角色攻略（CHARACTER_GUIDES，64 条官方角色策略模板） 域数据。
+// P2-5：strategyData 按域拆分 —— 本文件为 角色攻略（CHARACTER_GUIDES，74 条官方角色策略模板） 域数据。
 import { OFFICIAL_CHARACTER_UNLOCKS } from "../officialUnlocks.js";
 import { defaultSourceNotes, dlcSourceNotes, makeSeedPlans } from "./seedPlans.js";
+
+function primalGuide({ id, name, cnHint, summary, ...config }) {
+  const crateOnly = id === "survivor";
+  const plans = makeSeedPlans({
+    ...config,
+    targets: {
+      ...(id === "droid" ? {} : { maxHp: [65, 95] }),
+      armor: [8, 14], speed: [12, 22], attackSpeed: [45, 95], damagePercent: [45, 90],
+      ...config.targets,
+    },
+    normalStance: config.rhythm[0] + config.rhythm[1],
+    endlessStance: config.rhythm[2] + "无尽中定期检查清怪速度和承伤余量。",
+    endlessStatPriority: config.statPriority,
+    endlessRhythm: [config.rhythm[1], config.rhythm[2], config.avoid],
+    weaponRouteNote: crateOnly ? "以下是开局和开箱时的选择顺序，商店不出售武器。" : undefined,
+  });
+  if (crateOnly) {
+    for (const plan of Object.values(plans)) {
+      for (const entry of plan.recommendedWeapons) entry.reason = "开箱时优先保留能填补空栏或与现有武器合成的选项。";
+    }
+  }
+  return {
+    id, name, cnHint, summary, plans,
+    unlock: OFFICIAL_CHARACTER_UNLOCKS[id] ?? "Primal Dread DLC 默认角色，无需解锁。",
+    sourceNotes: [
+      "角色特性、初始武器选项及解锁条件来自本机 1.2.0.6 的角色、效果和挑战资源。",
+      "路线和目标区间为攻略建议，进化、异变与随机掉落需要按当局调整。",
+    ],
+  };
+}
 
 export const CHARACTER_GUIDES = {
   wellRounded: {
@@ -2489,7 +2519,7 @@ export const CHARACTER_GUIDES = {
       "官方特性禁止武器栏，并从宠物标签、永久宠物属性与幸运获得收益；主路线应把宠物道具当作输出和经济核心，而不是硬塞武器推荐。",
     sourceNotes: [
       ...defaultSourceNotes,
-      "官方角色静态 effect/stat 数据：无武器栏、宠物标签加权、永久宠物属性转移速、+10 幸运，并从官方 starting_items 记录确认四个宠物起始物品。",
+      "官方角色静态 effect/stat 数据：无武器栏、宠物标签加权、永久宠物属性转移速、+10 幸运，并从官方 starting_items 记录确认四个起始宠物，另有起始效果提供鼠宠物。",
     ],
     plans: {
       normal20: {
@@ -3174,4 +3204,154 @@ export const CHARACTER_GUIDES = {
       ],
     }),
   },
+  archaeologist: primalGuide({
+    id: "archaeologist", name: "Archaeologist", cnHint: "考古学家，挖掘与回收",
+    summary: "清空挖掘点周围再停留，回收不合适的战利品弥补敌人材料减半。",
+    weapons: ["shovel", "slingshot", "stick"],
+    routeTags: ["Melee", "Support"],
+    items: ["luckyCharm", "coffee", "wings"],
+    statPriority: {
+      early: ["luck", "meleeDamage", "attackSpeed"],
+      mid: ["speed", "armor", "harvesting"],
+      late: ["damagePercent", "maxHp", "dodge"],
+    },
+    targets: { luck: [45, 90], meleeDamage: [15, 35], harvesting: [30, 75] },
+    rhythm: ["先用铲子争取箱子，尚未解锁就用弹弓。", "挖掘前留好退路，受到包围就换点。", "靠箱子补经验，精英波先清怪再挖掘。"],
+    avoid: "不要为剩余几秒挖掘时间硬吃伤害。",
+  }),
+  arsonist: primalGuide({
+    id: "arsonist", name: "Arsonist", cnHint: "纵火者，火焰池连锁",
+    summary: "用元素伤害强化火焰池，把追兵引到持续燃烧的区域。",
+    weapons: ["molotov", "wand", "torch"],
+    routeTags: ["Elemental", "Fire"],
+    items: ["snake", "scaredSausage", "wings"],
+    statPriority: {
+      early: ["elementalDamage", "attackSpeed", "speed"],
+      mid: ["range", "maxHp", "armor"],
+      late: ["damagePercent", "dodge", "hpRegen"],
+    },
+    targets: { elementalDamage: [25, 55], range: [30, 85] },
+    rhythm: ["用莫洛托夫鸡尾酒铺火，保持移动。", "围绕火焰池绕圈，让追兵反复进入火区。", "对付首领时在其行进路线上提前铺火。"],
+    avoid: "近战、远程和工程属性的增益受限，别平均投资。",
+  }),
+  caveman: primalGuide({
+    id: "caveman", name: "Caveman", cnHint: "穴居人，点燃原始武器",
+    summary: "用点燃扩大雾中视野，再靠原始武器的套装和点燃加成清怪。",
+    weapons: ["spear", "stick", "rock"],
+    routeTags: ["Primitive", "Melee"],
+    items: ["coffee", "wings", "lemonade"],
+    statPriority: {
+      early: ["meleeDamage", "attackSpeed", "maxHp"],
+      mid: ["speed", "range", "armor"],
+      late: ["damagePercent", "dodge", "hpRegen"],
+    },
+    targets: { meleeDamage: [20, 45], range: [35, 95] },
+    rhythm: ["优先选能拉开距离的长矛。", "升级用于点燃的武器，给雾中转向留空间。", "沿已看清的路线绕开冲锋敌人。"],
+    avoid: "不能持有远程武器，雾中也不要盲冲箱子。",
+  }),
+  droid: primalGuide({
+    id: "droid", name: "Droid", cnHint: "机械土豆，材料承伤",
+    summary: "材料就是生存储备。只买能明显提高击杀、减伤或回收效率的装备。",
+    weapons: ["smg", "pistol", "wrench"],
+    routeTags: ["Ranged", "Gun"],
+    items: ["coupon", "wings", "coffee"],
+    statPriority: {
+      early: ["harvesting", "rangedDamage", "attackSpeed"],
+      mid: ["speed", "armor", "dodge"],
+      late: ["range", "damagePercent", "luck"],
+    },
+    targets: { harvesting: [50, 110], rangedDamage: [20, 45], dodge: [25, 50] },
+    rhythm: ["开波前预留承伤材料，尽早提高收获。", "升级增强敌人伤害，用护甲和闪避保护储备。", "机械部件与商店承担成长，保留应急材料。"],
+    avoid: "避免清空钱包或依赖普通升级属性。",
+  }),
+  madScientist: primalGuide({
+    id: "madScientist", name: "Mad Scientist", cnHint: "疯狂科学家，双线进化",
+    summary: "进化同时推进两条路线，经验收益逐波降低，尽早打好基础面板。",
+    weapons: ["machinegun", "smg", "pistol"],
+    routeTags: ["Ranged", "Gun"],
+    items: ["coffee", "coupon", "bandana"],
+    statPriority: {
+      early: ["rangedDamage", "attackSpeed", "harvesting"],
+      mid: ["range", "armor", "maxHp"],
+      late: ["damagePercent", "speed", "dodge"],
+    },
+    targets: { rangedDamage: [25, 50], range: [50, 120] },
+    rhythm: ["前期用同系枪械集中升级。", "根据先拿到的强化补穿透或单体。", "机械和异变敌人都会出现，保留机动空间。"],
+    avoid: "别等后期靠升级补齐生存缺口。",
+  }),
+  poacher: primalGuide({
+    id: "poacher", name: "Poacher", cnHint: "偷猎者，狩猎区成长",
+    summary: "把成群敌人带入狩猎区赚取伤害，缺钱时在区外收割。",
+    weapons: ["smg", "slingshot", "machinegun"],
+    routeTags: ["Gun", "Ranged"],
+    items: ["bandana", "coffee", "wings"],
+    statPriority: {
+      early: ["attackSpeed", "rangedDamage", "harvesting"],
+      mid: ["speed", "range", "armor"],
+      late: ["damagePercent", "maxHp", "dodge"],
+    },
+    targets: { rangedDamage: [20, 40], harvesting: [40, 85] },
+    rhythm: ["先沿区边走位，把追兵聚拢。", "区内每 15 次击杀换取 3% 伤害，用收获对冲材料损失。", "怪潮太密就撤出，等下一组敌人再回来。"],
+    avoid: "不要全程守在区域中心，留出撤退方向。",
+  }),
+  survivor: primalGuide({
+    id: "survivor", name: "Survivor", cnHint: "幸存者，箱子供给武器",
+    summary: "优先破树开箱，按实际掉落选主属性。商店只用来补属性和道具。",
+    weapons: ["shovel", "stick", "slingshot"],
+    routeTags: ["Primitive", "Support"],
+    items: ["luckyCharm", "coffee", "wings"],
+    statPriority: {
+      early: ["luck", "attackSpeed", "speed"],
+      mid: ["damagePercent", "armor", "maxHp"],
+      late: ["range", "dodge", "harvesting"],
+    },
+    targets: { luck: [45, 85], range: [30, 85] },
+    rhythm: ["利用额外初始选择填充武器栏。", "沿树木密集的路线走位，在箱子里找能合成的武器。", "八个栏位填满后再按掉落合并，减少输出空档。"],
+    avoid: "商店不出售武器，不要为武器刷新。",
+  }),
+  timeShifter: primalGuide({
+    id: "timeShifter", name: "Time Shifter", cnHint: "时间扭曲者，乱序应变",
+    summary: "波次顺序会变化，优先准备护甲、生命和能够快速脱身的武器。",
+    weapons: ["spear", "stick", "knife"],
+    routeTags: ["Melee", "Primitive"],
+    items: ["wings", "coffee", "tardigrade"],
+    statPriority: {
+      early: ["meleeDamage", "maxHp", "attackSpeed"],
+      mid: ["speed", "armor", "range"],
+      late: ["damagePercent", "critChance", "maxHp"],
+    },
+    targets: { meleeDamage: [20, 45], maxHp: [90, 125], armor: [12, 18] },
+    rhythm: ["用长矛保持距离，优先补最大生命。", "根据实际敌群提前补护甲，受击时利用时间扭曲撤退。", "首尾波固定，末波前把机动和减伤补齐。"],
+    avoid: "闪避收益受限，回复也打折，不要主动受伤。",
+  }),
+  variant: primalGuide({
+    id: "variant", name: "Variant", cnHint: "异种，异变适应",
+    summary: "每波结束会自动异变，装备物品也可能引发异变。围绕稳定的武器属性搭配。",
+    weapons: ["smg", "machinegun", "slingshot"],
+    routeTags: ["Ranged", "Gun"],
+    items: ["coffee", "wings", "coupon"],
+    statPriority: {
+      early: ["rangedDamage", "attackSpeed", "harvesting"],
+      mid: ["speed", "armor", "maxHp"],
+      late: ["damagePercent", "range", "dodge"],
+    },
+    targets: { rangedDamage: [20, 50], harvesting: [30, 80] },
+    rhythm: ["选择同系武器，避免关键输出只来自一件道具。", "每波核对异变后的面板，先补丢失的生存属性。", "经验获取受限，靠商店和异变收益维持清怪。"],
+    avoid: "只能向异变路线进化，别押注机械部件。",
+  }),
+  veteran: primalGuide({
+    id: "veteran", name: "Veteran", cnHint: "老兵，残血与敌群",
+    summary: "波间不回血，保留水果作为主动回复来源。利用缺血增伤处理额外敌群。",
+    weapons: ["machinegun", "smg", "molotov"],
+    routeTags: ["Gun", "Ranged"],
+    items: ["lemonade", "bandana", "wings"],
+    statPriority: {
+      early: ["maxHp", "rangedDamage", "attackSpeed"],
+      mid: ["armor", "speed", "range"],
+      late: ["dodge", "damagePercent", "maxHp"],
+    },
+    targets: { maxHp: [90, 135], rangedDamage: [20, 45], dodge: [25, 50] },
+    rhythm: ["先扩大生命缓冲，保持与敌群的距离。", "提前准备穿透，波次结束前主动拾取水果。", "追求清怪覆盖，低血时把增伤用于快速脱困。"],
+    avoid: "不要故意压低血量，生命再生和窃取起点都很低。",
+  }),
 };

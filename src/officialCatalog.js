@@ -23,6 +23,7 @@ function rangeLabel(values, format = (value) => String(value)) {
 function sourceLabel(sourcePackage) {
   if (sourcePackage === "base") return "原版";
   if (sourcePackage === "abyssalTerrors") return "深海魔怪";
+  if (sourcePackage === "primalDread") return "Primal Dread";
   return sourcePackage;
 }
 

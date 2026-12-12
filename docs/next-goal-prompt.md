@@ -13,12 +13,12 @@
 
 当前稳定基线：
 - 开始前必须运行 git status，不要假设本地分支已与远端同步，也不要回退用户已有修改。
-- 官方图鉴本地化覆盖武器 79/79、物品 244/244、角色 64/64。
-- data/official-unlocks.json 有 54 条 verified-static-text 角色挑战，pending-text 为 0；攻略对象直接引用生成的 src/officialUnlocks.js，不再保留待同步占位或运行时二次覆盖。
-- 普通攻略和模拟器选择器只展示 64 条官方角色。Giant / CHARACTER_GIANT 缺口证据仍保留在图鉴、策略历史和 data/official-character-catalog-gaps.json 中，但不作为可选官方角色。
-- 官方 79 个武器和 244 个物品均可进入补充候选池；推荐仍受角色禁用项、模式、DLC、默认解锁池和偏好过滤。
+- 官方图鉴本地化覆盖武器 96/96、物品 288/288、角色 74/74。
+- data/official-unlocks.json 有 59 条 verified-static-text 角色挑战，pending-text 为 0；攻略对象直接引用生成的 src/officialUnlocks.js，不再保留待同步占位或运行时二次覆盖。
+- 普通攻略和模拟器选择器只展示 74 条官方角色。Giant / CHARACTER_GIANT 缺口证据仍保留在图鉴、策略历史和 data/official-character-catalog-gaps.json 中，但不作为可选官方角色。
+- 1.2.0.6 目录共 96 种武器、288 种物品，按来源、进化路线与可获取状态构造候选池；推荐仍受角色禁用项、模式、DLC、默认解锁池和偏好过滤。
 - Lucky、Knight、Ghost、Engineer、Druid、Beast Master、Wounded 已有普通/无尽 Top-N 回归，并覆盖仅原版、默认池、稳健/输出/工程/元素/远程/近战偏好与负向断言。
-- data/official-effect-decoding.json 当前有 129 条记录，其中 7 条 pending-runtime-decode，未分类待解码 0 条；不能把未知触发频率或命中率伪造成精确 DPS。
+- data/official-effect-decoding.json 当前有 194 条记录，其中 7 条 pending-runtime-decode，未分类待解码 0 条；不能把未知触发频率或命中率伪造成精确 DPS。
 - npm run official-data:diff 可将工作区目录、本地化、解锁和复杂效果记录与 HEAD 比较，并报告提取器版本、产品版本及输入包哈希变化；纯 extractedAt 变化会被忽略。
 
 优先任务，按顺序推进：

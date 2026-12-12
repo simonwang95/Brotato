@@ -3,13 +3,17 @@ import { readFileSync } from "node:fs";
 
 const catalog = JSON.parse(readFileSync("data/official-catalog.json", "utf8"));
 
-assert.ok(catalog.summary.total >= 500, "catalog should include base game and DLC records");
+assert.equal(catalog.summary.total, 689);
+assert.deepEqual(catalog.summary.byPackage, { base: 465, abyssalTerrors: 104, primalDread: 120 });
+for (const id of ["weapon_molotov_4", "character_time_shifter", "item_dino_egg_2"]) {
+  assert.equal(catalog.records.find((record) => record.id === id)?.sourcePackage, "primalDread", id);
+}
 assert.ok(catalog.summary.byKind.item > 200, "catalog should include item records");
 assert.ok(catalog.summary.byKind.weapon > 200, "catalog should include weapon records");
 assert.ok(catalog.summary.byKind.character > 60, "catalog should include character records");
-assert.equal(catalog.sourceMetadata.productVersion, "1.1.12.0.beta-3");
+assert.equal(catalog.sourceMetadata.productVersion, "1.2.0.6");
 assert.match(catalog.sourceMetadata.extractorVersion, /^brotato-static-extractors@/);
-assert.equal(catalog.sourceMetadata.packages.length, 2);
+assert.equal(catalog.sourceMetadata.packages.length, 1);
 assert.ok(catalog.sourceMetadata.packages.every((source) => /^[a-f0-9]{64}$/.test(source.sha256)));
 
 {
@@ -62,7 +66,7 @@ assert.ok(catalog.sourceMetadata.packages.every((source) => /^[a-f0-9]{64}$/.tes
 
 {
   const cyberball = catalog.records.find((record) => record.id === "item_cyberball");
-  assert.equal(cyberball?.iconResourcePath, "res://items/all/cyberball/cyberball_icon.png");
+  assert.equal(cyberball?.iconResourcePath, "res://items/all/00_base_game/cyberball/cyberball_icon.png");
   assert.equal(cyberball?.expectedImageAssetPath, "data/assets/items/item_cyberball.webp");
   assert.equal(cyberball?.imageAssetPath, "data/assets/items/item_cyberball.webp");
   assert.equal(cyberball?.effects?.[0]?.key, "stat_luck");

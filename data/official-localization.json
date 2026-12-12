@@ -1,22 +1,16 @@
 {
   "schemaVersion": 1,
   "sourceMetadata": {
-    "extractorVersion": "brotato-static-extractors@3",
-    "extractedAt": "2026-08-06T06:45:22.472Z",
-    "productVersion": "1.1.12.0.beta-3",
+    "extractorVersion": "brotato-static-extractors@7",
+    "extractedAt": "2026-12-12T15:44:57.018Z",
+    "productVersion": "1.2.0.6",
     "productVersionEvidence": "Brotato.app/Contents/Info.plist:CFBundleShortVersionString",
     "packages": [
       {
         "id": "base",
         "file": "Brotato.pck",
-        "sizeBytes": 147912168,
-        "sha256": "be303f0a320cb099001fdc39c3b807cdd657e93426dc09867cee1d36f5385acf"
-      },
-      {
-        "id": "abyssalTerrors",
-        "file": "BrotatoAbyssalTerrors.pck",
-        "sizeBytes": 57980096,
-        "sha256": "ee5b45a27bd6ad53e24b6c160c0780bd11c67e9563732091d62ef72c3fef3016"
+        "sizeBytes": 281847328,
+        "sha256": "4456fdcb3584f8edec87d3cdc2be943ad4c18d9214b6f9eb1b3702fc26a2d2a7"
       }
     ],
     "evidenceBoundary": "仅使用安装包、Brotato.app/Contents/Info.plist 和仓库静态数据；不读取玩家存档或本机解锁进度。"
@@ -25,32 +19,28 @@
     {
       "id": "base",
       "file": "Brotato.pck"
-    },
-    {
-      "id": "abyssalTerrors",
-      "file": "BrotatoAbyssalTerrors.pck"
     }
   ],
   "summary": {
-    "total": 387,
-    "localized": 387,
+    "total": 458,
+    "localized": 458,
     "missing": 0,
     "byKind": {
       "weapon": {
-        "total": 79,
-        "localized": 79
+        "total": 96,
+        "localized": 96
       },
       "item": {
-        "total": 244,
-        "localized": 244
+        "total": 288,
+        "localized": 288
       },
       "character": {
-        "total": 64,
-        "localized": 64
+        "total": 74,
+        "localized": 74
       }
     },
     "bySource": {
-      "translation-key": 386,
+      "translation-key": 457,
       "manual-override": 1
     }
   },
@@ -64,6 +54,15 @@
         "base"
       ]
     },
+    "CHARACTER_ARCHAEOLOGIST": {
+      "kind": "character",
+      "enName": "Archaeologist",
+      "cnName": "考古学家",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "CHARACTER_ARMS_DEALER": {
       "kind": "character",
       "enName": "Arms Dealer",
@@ -71,6 +70,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "CHARACTER_ARSONIST": {
+      "kind": "character",
+      "enName": "Arsonist",
+      "cnName": "纵火者",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_ARTIFICER": {
@@ -143,6 +151,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "abyssalTerrors"
+      ]
+    },
+    "CHARACTER_CAVEMAN": {
+      "kind": "character",
+      "enName": "Caveman",
+      "cnName": "穴居人",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_CHEF": {
@@ -233,6 +250,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "CHARACTER_DROID": {
+      "kind": "character",
+      "enName": "Droid",
+      "cnName": "机械土豆",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_DRUID": {
@@ -424,6 +450,15 @@
         "base"
       ]
     },
+    "CHARACTER_MAD_SCIENTIST": {
+      "kind": "character",
+      "enName": "Mad Scientist",
+      "cnName": "疯狂科学家",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "CHARACTER_MAGE": {
       "kind": "character",
       "enName": "Mage",
@@ -494,6 +529,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "CHARACTER_POACHER": {
+      "kind": "character",
+      "enName": "Poacher",
+      "cnName": "偷猎者",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_RANGER": {
@@ -577,6 +621,15 @@
         "base"
       ]
     },
+    "CHARACTER_SURVIVOR": {
+      "kind": "character",
+      "enName": "Survivor",
+      "cnName": "幸存者",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "CHARACTER_TECHNOMAGE": {
       "kind": "character",
       "enName": "Technomage",
@@ -584,6 +637,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "CHARACTER_TIME_SHIFTER": {
+      "kind": "character",
+      "enName": "Time Shifter",
+      "cnName": "时间扭曲者",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_VAGABOND": {
@@ -602,6 +664,24 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "CHARACTER_VARIANT": {
+      "kind": "character",
+      "enName": "Variant",
+      "cnName": "异种",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "CHARACTER_VETERAN": {
+      "kind": "character",
+      "enName": "Veteran",
+      "cnName": "老兵",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "CHARACTER_WELL_ROUNDED": {
@@ -701,6 +781,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_AMMOSAURUS": {
+      "kind": "item",
+      "enName": "Ammosaurus",
+      "cnName": "弹药恐龙",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_ANVIL": {
@@ -892,6 +981,15 @@
         "base"
       ]
     },
+    "ITEM_BLEEDING_TURRET": {
+      "kind": "item",
+      "enName": "Bleeding Turret",
+      "cnName": "流血炮塔",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_BLINDFOLD": {
       "kind": "item",
       "enName": "Blindfold",
@@ -962,6 +1060,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_BOOSTED_MITOSIS": {
+      "kind": "item",
+      "enName": "Boosted Mitosis",
+      "cnName": "强化有丝分裂",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_BOT_O_MINE": {
@@ -1126,6 +1233,15 @@
         "base"
       ]
     },
+    "ITEM_CHIMERA_CELLS": {
+      "kind": "item",
+      "enName": "Chimera Cells",
+      "cnName": "奇美拉细胞",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_CLAW_TREE": {
       "kind": "item",
       "enName": "Claw Tree",
@@ -1261,6 +1377,15 @@
         "base"
       ]
     },
+    "ITEM_CYBERNETIC_ARM": {
+      "kind": "item",
+      "enName": "Cybernetic Arm",
+      "cnName": "生化臂",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_CYCLOPS_WORM": {
       "kind": "item",
       "enName": "Cyclops Worm",
@@ -1279,6 +1404,15 @@
         "base"
       ]
     },
+    "ITEM_DART_TRAP": {
+      "kind": "item",
+      "enName": "Dart Trap",
+      "cnName": "飞箭陷阱",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_DECOMPOSING_FLESH": {
       "kind": "item",
       "enName": "Decomposing Flesh",
@@ -1295,6 +1429,24 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_DIG_SITE": {
+      "kind": "item",
+      "enName": "Dig Site",
+      "cnName": "挖掘点",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_DINO_EGG": {
+      "kind": "item",
+      "enName": "Dino Egg",
+      "cnName": "恐龙蛋",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_DIPLOMA": {
@@ -1333,6 +1485,15 @@
         "base"
       ]
     },
+    "ITEM_ELDRITCH_FIGURINE": {
+      "kind": "item",
+      "enName": "Eldritch Figurine",
+      "cnName": "邪神像",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_ENERGY_BRACELET": {
       "kind": "item",
       "enName": "Energy Bracelet",
@@ -1369,6 +1530,15 @@
         "base"
       ]
     },
+    "ITEM_EXOTHERMIC_REACTION": {
+      "kind": "item",
+      "enName": "Exothermic Reaction",
+      "cnName": "发热反应",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_EXPLOSIVE_SHELLS": {
       "kind": "item",
       "enName": "Explosive Shells",
@@ -1403,6 +1573,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_FAILSAFE_CORE": {
+      "kind": "item",
+      "enName": "Failsafe Core",
+      "cnName": "故障保险核心",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_FAIRY": {
@@ -1450,6 +1629,15 @@
         "abyssalTerrors"
       ]
     },
+    "ITEM_FLARE": {
+      "kind": "item",
+      "enName": "Flare",
+      "cnName": "发焰筒",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_FOCUS": {
       "kind": "item",
       "enName": "Focus",
@@ -1457,6 +1645,87 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_FOSSIL_JAW": {
+      "kind": "item",
+      "enName": "Fossil: Jaw",
+      "cnName": "化石：下颚",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_LEFT_ARM": {
+      "kind": "item",
+      "enName": "Fossil: Left Arm",
+      "cnName": "化石：左臂",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_LEFT_LEG": {
+      "kind": "item",
+      "enName": "Fossil: Left Leg",
+      "cnName": "化石：左腿",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_RIGHT_ARM": {
+      "kind": "item",
+      "enName": "Fossil: Right Arm",
+      "cnName": "化石：右臂",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_RIGHT_LEG": {
+      "kind": "item",
+      "enName": "Fossil: Right Leg",
+      "cnName": "化石：右腿",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_SKULL": {
+      "kind": "item",
+      "enName": "Fossil: Skull",
+      "cnName": "化石：头骨",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_SPINE": {
+      "kind": "item",
+      "enName": "Fossil: Spine",
+      "cnName": "化石：脊椎",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_TAIL": {
+      "kind": "item",
+      "enName": "Fossil: Tail",
+      "cnName": "化石：尾巴",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_FOSSIL_TOOTH": {
+      "kind": "item",
+      "enName": "Fossil: Tooth",
+      "cnName": "化石：牙齿",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_FRESH_MEAT": {
@@ -1702,6 +1971,15 @@
         "base"
       ]
     },
+    "ITEM_HUNGRY_HUNGRY_DINOSAUR": {
+      "kind": "item",
+      "enName": "Hungry Hungry Dinosaur",
+      "cnName": "好饿好饿的小恐龙",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_HUNTING_TROPHY": {
       "kind": "item",
       "enName": "Hunting Trophy",
@@ -1729,6 +2007,15 @@
         "base"
       ]
     },
+    "ITEM_INFECTED_SKIN": {
+      "kind": "item",
+      "enName": "Infected Skin",
+      "cnName": "感染皮肤",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_INJECTION": {
       "kind": "item",
       "enName": "Injection",
@@ -1745,6 +2032,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_JAMMING_BACKPACK": {
+      "kind": "item",
+      "enName": "Jamming Backpack",
+      "cnName": "干扰背包",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_JELLY": {
@@ -1846,6 +2142,15 @@
         "base"
       ]
     },
+    "ITEM_LIFEFORM_SCANNER": {
+      "kind": "item",
+      "enName": "Lifeform Scanner",
+      "cnName": "生命形态扫描仪",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_LIGHTHOUSE": {
       "kind": "item",
       "enName": "Lighthouse",
@@ -1891,6 +2196,15 @@
         "base"
       ]
     },
+    "ITEM_LOST_ORGAN": {
+      "kind": "item",
+      "enName": "Lost Organ",
+      "cnName": "失落器官",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_LUCKY_CHARM": {
       "kind": "item",
       "enName": "Lucky Charm",
@@ -1927,6 +2241,15 @@
         "base"
       ]
     },
+    "ITEM_MAGMA_BOOTS": {
+      "kind": "item",
+      "enName": "Magma Boots",
+      "cnName": "岩浆靴",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_MAMMOTH": {
       "kind": "item",
       "enName": "Mammoth",
@@ -1943,6 +2266,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_MECA_EVOLVED_LEAP": {
+      "kind": "item",
+      "enName": "Evolved Leap",
+      "cnName": "进化飞跃",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_MEDAL": {
@@ -1999,6 +2331,15 @@
         "base"
       ]
     },
+    "ITEM_MOSQUITOR": {
+      "kind": "item",
+      "enName": "Mosquitor",
+      "cnName": "阿蚊",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_MOUSE": {
       "kind": "item",
       "enName": "Mouse",
@@ -2008,6 +2349,15 @@
         "base"
       ]
     },
+    "ITEM_MUD_LOVER": {
+      "kind": "item",
+      "enName": "Mud Lover",
+      "cnName": "泥巴爱好者",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_MUSHROOM": {
       "kind": "item",
       "enName": "Mushroom",
@@ -2015,6 +2365,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_MUT_EVOLVED_LEAP": {
+      "kind": "item",
+      "enName": "Evolved Leap",
+      "cnName": "进化飞跃",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_MUTATION": {
@@ -2143,6 +2502,15 @@
         "base"
       ]
     },
+    "ITEM_PLASTIC_BOOTS": {
+      "kind": "item",
+      "enName": "Plastic Boots",
+      "cnName": "塑料靴子",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_PLASTIC_EXPLOSIVE": {
       "kind": "item",
       "enName": "Plastic Explosive",
@@ -2159,6 +2527,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_POCKET_WATCH": {
+      "kind": "item",
+      "enName": "Pocket Watch",
+      "cnName": "怀表",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_POISONOUS_TONIC": {
@@ -2197,6 +2574,15 @@
         "base"
       ]
     },
+    "ITEM_PREDATORS_CLAW": {
+      "kind": "item",
+      "enName": "Predator’s Claw",
+      "cnName": "猎食者之爪",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_PROPELLER_HAT": {
       "kind": "item",
       "enName": "Propeller Hat",
@@ -2213,6 +2599,24 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_PYROMANIAC": {
+      "kind": "item",
+      "enName": "Pyromaniac",
+      "cnName": "烈火燎原 ",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "ITEM_RAPTOR_EYE": {
+      "kind": "item",
+      "enName": "Raptor Eye",
+      "cnName": "盗龙眼",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_RATZILLA": {
@@ -2294,6 +2698,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_RUSTY_ANTENNA": {
+      "kind": "item",
+      "enName": "Rusty Antenna",
+      "cnName": "生锈天线",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_SAD_TOMATO": {
@@ -2395,6 +2808,15 @@
         "base"
       ]
     },
+    "ITEM_SHAVING_FOAM_CAN": {
+      "kind": "item",
+      "enName": "Shaving Foam Can",
+      "cnName": "罐装剃须泡沫",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_SHMOOP": {
       "kind": "item",
       "enName": "Shmoop",
@@ -2438,6 +2860,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_SMELLY_RAFFLESIA": {
+      "kind": "item",
+      "enName": "Smelly Rafflesia",
+      "cnName": "臭臭大王花",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_SNAIL": {
@@ -2575,6 +3006,15 @@
         "base"
       ]
     },
+    "ITEM_TITANIUM_EXCESS": {
+      "kind": "item",
+      "enName": "Titanium Excess",
+      "cnName": "超量钛合金",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_TOOLBOX": {
       "kind": "item",
       "enName": "Toolbox",
@@ -2636,6 +3076,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_TUMOR": {
+      "kind": "item",
+      "enName": "Tumor",
+      "cnName": "肿瘤",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_TURRET": {
@@ -2701,6 +3150,15 @@
         "base"
       ]
     },
+    "ITEM_USED_LIFEFORM_SCANNER": {
+      "kind": "item",
+      "enName": "Used Lifeform Scanner",
+      "cnName": "生命形态扫描仪（已使用）",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_VIGILANTE_RING": {
       "kind": "item",
       "enName": "Vigilante Ring",
@@ -2708,6 +3166,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "ITEM_VIRUS": {
+      "kind": "item",
+      "enName": "Virus",
+      "cnName": "病毒",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "ITEM_WANDERING_BOT": {
@@ -2791,6 +3258,15 @@
         "base"
       ]
     },
+    "ITEM_WILDFIRE_MUTATION": {
+      "kind": "item",
+      "enName": "Wildfire Mutation",
+      "cnName": "野火异变",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "ITEM_WILL_O_THE_WISP": {
       "kind": "item",
       "enName": "Will-o’-Wisp",
@@ -2836,6 +3312,24 @@
         "abyssalTerrors"
       ]
     },
+    "WEAPON_AWL": {
+      "kind": "weapon",
+      "enName": "Awl",
+      "cnName": "锥子",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "WEAPON_BLOWGUN": {
+      "kind": "weapon",
+      "enName": "Blowgun",
+      "cnName": "吹箭",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_BLUNDERBUSS": {
       "kind": "weapon",
       "enName": "Blunderbuss",
@@ -2843,6 +3337,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "abyssalTerrors"
+      ]
+    },
+    "WEAPON_BOOMERANG": {
+      "kind": "weapon",
+      "enName": "Boomerang",
+      "cnName": "回旋镖",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_BRICK": {
@@ -2870,6 +3373,24 @@
       "source": "translation-key",
       "sourcePackages": [
         "abyssalTerrors"
+      ]
+    },
+    "WEAPON_CARBON_BOW": {
+      "kind": "weapon",
+      "enName": "Carbon Bow",
+      "cnName": "碳纤维弓",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "WEAPON_CESTUS": {
+      "kind": "weapon",
+      "enName": "Cestus",
+      "cnName": "缠手带",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_CHAIN_GUN": {
@@ -2917,6 +3438,15 @@
         "base"
       ]
     },
+    "WEAPON_COMBAT_SHOTGUN": {
+      "kind": "weapon",
+      "enName": "Combat Shotgun",
+      "cnName": "战斗霰弹枪",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_CROSSBOW": {
       "kind": "weapon",
       "enName": "Crossbow",
@@ -2924,6 +3454,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "WEAPON_CROWBAR": {
+      "kind": "weapon",
+      "enName": "Crowbar",
+      "cnName": "撬棍",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_DAGGER": {
@@ -2996,6 +3535,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "WEAPON_FLAIL": {
+      "kind": "weapon",
+      "enName": "Flail",
+      "cnName": "连枷",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_FLAMETHROWER": {
@@ -3169,6 +3717,15 @@
         "base"
       ]
     },
+    "WEAPON_LIGHT_SABER": {
+      "kind": "weapon",
+      "enName": "Light Saber",
+      "cnName": "光剑",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_LIGHTNING_SHIV": {
       "kind": "weapon",
       "enName": "Lightning Shiv",
@@ -3196,6 +3753,24 @@
         "abyssalTerrors"
       ]
     },
+    "WEAPON_MACHINEGUN": {
+      "kind": "weapon",
+      "enName": "Machinegun",
+      "cnName": "机枪",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
+    "WEAPON_MEAT_TENDERIZER": {
+      "kind": "weapon",
+      "enName": "Meat Tenderizer",
+      "cnName": "松肉锤",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_MEDICAL_GUN": {
       "kind": "weapon",
       "enName": "Medical Gun",
@@ -3214,6 +3789,15 @@
         "base"
       ]
     },
+    "WEAPON_MOLOTOV": {
+      "kind": "weapon",
+      "enName": "Molotov Cocktail",
+      "cnName": "莫洛托夫鸡尾酒",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_NUCLEAR_LAUNCHER": {
       "kind": "weapon",
       "enName": "Nuclear Launcher",
@@ -3230,6 +3814,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "base"
+      ]
+    },
+    "WEAPON_PAN_FLUTE": {
+      "kind": "weapon",
+      "enName": "Pan Flute",
+      "cnName": "潘笛",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_PARTICLE_ACCELERATOR": {
@@ -3367,6 +3960,15 @@
         "base"
       ]
     },
+    "WEAPON_SHOVEL": {
+      "kind": "weapon",
+      "enName": "Shovel",
+      "cnName": "铲子",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_SHREDDER": {
       "kind": "weapon",
       "enName": "Shredder",
@@ -3457,6 +4059,15 @@
         "base"
       ]
     },
+    "WEAPON_STICKY_GRENADE": {
+      "kind": "weapon",
+      "enName": "Sticky Grenade",
+      "cnName": "粘性手雷",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_SWORD": {
       "kind": "weapon",
       "enName": "Sword",
@@ -3493,6 +4104,15 @@
         "base"
       ]
     },
+    "WEAPON_TRANQ_RIFLE": {
+      "kind": "weapon",
+      "enName": "Tranq Rifle",
+      "cnName": "麻醉步枪",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
+      ]
+    },
     "WEAPON_TRIDENT": {
       "kind": "weapon",
       "enName": "Trident",
@@ -3527,6 +4147,15 @@
       "source": "translation-key",
       "sourcePackages": [
         "abyssalTerrors"
+      ]
+    },
+    "WEAPON_WHIP": {
+      "kind": "weapon",
+      "enName": "Whip",
+      "cnName": "鞭子",
+      "source": "translation-key",
+      "sourcePackages": [
+        "primalDread"
       ]
     },
     "WEAPON_WRENCH": {

@@ -2,7 +2,19 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createHash } from "node:crypto";
 
-export const EXTRACTION_TOOL_VERSION = "brotato-static-extractors@6";
+export const EXTRACTION_TOOL_VERSION = "brotato-static-extractors@7";
+
+export const BUNDLED_SETS = {
+  abyssalTerrors: "res://updates/item_sets/dlc1_abyssal_terrors_set.tres",
+  primalDread: "res://updates/item_sets/dlc2_primal_dread_set.tres",
+};
+
+// 1.2 的主包同时提供 DLC 索引和内容。旧版缺少独立包仍必须报错。
+export function hasBundledDlc(paths) {
+  return Boolean(paths?.has("res://dlcs/dlc_1/dlc_data.tres") &&
+    paths.has("res://dlcs/dlc_2/dlc_2_data.tres") &&
+    Object.values(BUNDLED_SETS).every((path) => paths.has(path)));
+}
 
 function sha256(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");

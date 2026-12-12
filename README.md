@@ -10,7 +10,7 @@
 
 ## 当前范围
 
-当前数据基准为 `1.1.12.0.beta-3` 的原版和深海魔怪，包含 64 个官方角色、79 种武器和 244 种物品。安装包 `1.2.0.6` 已改变打包方式并增加内容，版本差异和数值假设见[本轮校准记录](docs/recommendation-logic.md#本轮校准与版本边界)。
+当前数据基准为 `1.2.0.6`，涵盖原版、深海魔怪和 Primal Dread，共 74 个官方角色、96 种武器和 288 种物品。推荐可以单独启用任一 DLC。版本差异和数值假设见[本轮校准记录](docs/recommendation-logic.md#本轮校准与版本边界)。
 
 - 按角色和模式生成攻略：
   - 推荐武器。
@@ -203,7 +203,7 @@ npm run extract:catalog
 npm run extract:unlocks
 ```
 
-生成文件在 `data/official-unlocks.json`。该脚本只读取安装包里的静态 `challenge` / achievement 资源，不读取玩家存档，因此不受本机已解锁进度影响。当前 54 条角色奖励映射都已写入精确简中条件：43 条来自原版 achievement CSV，另 11 条通过 Godot `OptimizedTranslation` 的双哈希表按 `descriptionKey` 直接读取安装包简中 `PHashTranslation`，并按 challenge 的 `value`、`stat`、`additional_args` 展开占位符。解析模块只接受未压缩 UTF-8 消息；不能可靠读取的文本仍会降级为 `pending-text`，不会猜测。若同一静态记录的中英文条件明确冲突，抽取器会保留原始简中、英文证据和纠正原因；当前 `chal_hungry` 已将误写的“20 把武器”纠正为“拾取 20 个消耗品”。角色图鉴会合并官方目录和策略层：当前展示 64 条官方角色记录，加上 `Giant / CHARACTER_GIANT` 这个已记录在 `data/official-character-catalog-gaps.json` 的审计条目；Giant 不进入普通攻略或模拟器角色选择器。Beast Master 与 Wounded 已有完整策略模板，不再属于 official-only。
+生成文件在 `data/official-unlocks.json`。该脚本只读取安装包里的静态 `challenge` / achievement 资源，不读取玩家存档，因此不受本机已解锁进度影响。当前 59 条角色奖励映射都已写入精确简中条件：其中 45 条来自原版，9 条来自深海魔怪，5 条来自 Primal Dread。CSV 未覆盖的条件通过 Godot `OptimizedTranslation` 的双哈希表按 `descriptionKey` 直接读取安装包简中 `PHashTranslation`，并按 challenge 的 `value`、`stat`、`additional_args` 展开占位符。解析模块只接受未压缩 UTF-8 消息；不能可靠读取的文本仍会降级为 `pending-text`，不会猜测。若同一静态记录的中英文条件明确冲突，抽取器会保留原始简中、英文证据和纠正原因；当前 `chal_hungry` 已将误写的“20 把武器”纠正为“拾取 20 个消耗品”。角色图鉴会合并官方目录和策略层：当前展示 74 条官方角色记录，加上 `Giant / CHARACTER_GIANT` 这个已记录在 `data/official-character-catalog-gaps.json` 的审计条目；Giant 不进入普通攻略或模拟器角色选择器。Beast Master 与 Wounded 已有完整策略模板，不再属于 official-only。
 
 生成集中待校验清单：
 
@@ -259,7 +259,7 @@ Lucky 默认允许 DLC 时会优先显示 `Lute（琉特琴）`；切换到“�
 
 ## 后续目标
 
-二期攻略生成器已经接入 64 条官方角色策略模板；`Giant / CHARACTER_GIANT` 仅作为图鉴和校验报告中的已审计目录缺口保留，不进入普通攻略或模拟器选择器。角色、武器和物品图鉴本地化已覆盖当前官方目录，54 条已抽取角色挑战均有精确简中条件；攻略对象直接引用生成的 `src/officialUnlocks.js`，不再保留运行时二次覆盖的占位文案。复杂效果审计覆盖 129 条记录，其中 61 条已读取静态参数，61 条部分解码，7 条减速区域记录待运行时确认。Lucky、Knight、Ghost、Engineer、Druid、Beast Master、Wounded 的普通/无尽 Top-N，以及 DLC、默认池和六类偏好组合均有固定回归。
+二期攻略生成器已经接入 74 条官方角色策略模板；`Giant / CHARACTER_GIANT` 仅作为图鉴和校验报告中的已审计目录缺口保留，不进入普通攻略或模拟器选择器。角色、武器和物品图鉴本地化已覆盖当前官方目录，59 条已抽取角色挑战均有精确简中条件；攻略对象直接引用生成的 `src/officialUnlocks.js`，不再保留运行时二次覆盖的占位文案。复杂效果审计覆盖 194 条记录，其中 68 条已读取静态参数，119 条部分解码，7 条减速区域记录待运行时确认。Lucky、Knight、Ghost、Engineer、Druid、Beast Master、Wounded 的普通/无尽 Top-N，以及 DLC、默认池和六类偏好组合均有固定回归。
 
 性能与质量整改（P0/P1）已完成：本地服务器暴露与生产 OCR 保护、DOM 注入、统一数字输入与错误反馈、CI/构建/烟测门禁、攻略页信息分层、图鉴分页与筛选、模拟器基础/高级模式、内容哈希缓存策略、推荐模型校准与不确定性表达；P1-2（OCR 严格 Schema）按用户要求降优先级，线上 OCR 保持关闭。P2-1（路由/加载/错误语义）、P2-2（可访问性/动态反馈）、P2-3（状态保存/分享/撤销）、P2-4（数据抽取原子性）、P2-5（模块拆分与版本治理）已完成。
 
@@ -273,7 +273,7 @@ Vercel 部署清单见 [docs/vercel-deployment.md](docs/vercel-deployment.md)。
 
 当前攻略数据参考 Brotato Wiki 的 Characters、Progress、Weapons、Stats 和 Endless Mode 页面，并在数据里保留了解锁说明。攻略推荐本身是策略化整理，不等同于游戏内唯一最优解；当前已把官方武器数值、解锁/掉落状态、稀有度、价格、套装匹配、官方触发与 Boss/高生命条件伤害、暴击/拾取/箱子/回收/战利品外星人/波次经济、每波结束属性成长、下一波经验风险收益、官方贯通覆盖、官方商店效率、水果掉落与拾取频率收益、击杀/暴击击杀/拾取/消耗品即时与持续/闪避治疗续航、诅咒/敌人风险经济、爆炸/燃烧/结构物及结构物暴击覆盖潜力、官方幸运/护甲缩放、击杀成长机制、宠物关联资源静态参数和官方自定义成长缩放来源接入可解释评分。双值效果、时间窗口和 `sub_effects` 已用于展示 Giant Belt、高低生命阈值、临时属性间隔、琉特琴承伤窗口、标枪/贝壳强化、异形眼球、胡子宝宝、害怕的香肠和沉没之钟；未完全解码的运行时链路仍会标为 `partial-static-decode` 或 `pending-runtime-decode`，不伪造精确 DPS。
 
-官方简中名称优先以本机安装包里的 `Brotato.pck` 和 `BrotatoAbyssalTerrors.pck` 为准；`npm run verify:names` 会扫描这些包并报告当前数据是否匹配。
+官方简中名称优先以本机安装包里的 `Brotato.pck` 为准，旧版双包布局同时读取 `BrotatoAbyssalTerrors.pck`。`npm run verify:names` 会扫描这些包并报告当前数据是否匹配。
 
 当前可从官方目录稳定校验武器/物品/角色的默认解锁状态和掉落池状态：
 
@@ -281,6 +281,6 @@ Vercel 部署清单见 [docs/vercel-deployment.md](docs/vercel-deployment.md)。
 npm run verify:unlocks
 ```
 
-精确挑战条件来自安装包静态 Progress / achievement / challenge 资源。`data/official-unlocks.json` 当前记录 54 条角色奖励映射，全部带有 `verified-static-text` 简中条件；原版 CSV 未覆盖的后补挑战与 DLC challenge 会用静态 `descriptionKey` 查询简中 `PHashTranslation`，再按 challenge 脚本规定的参数顺序展开占位符。`npm run unlocks:pending` 仍会维护无法可靠读取的新条目，当前输出 0 条。`npm run verify:unlocks` 反向报告已抽到但策略层尚未维护的官方角色解锁记录：当前 0 条 warning、0 条 pending-text。精确条件由 `data/official-unlocks.json` 单向生成 `src/officialUnlocks.js`，每个攻略对象直接引用该模块，不维护第二份文案，也不在对象创建后再次覆盖。已审计的策略层目录缺口会单独列入 `Audited catalog gaps`，避免和真正待处理 warning 混在一起；`Giant / CHARACTER_GIANT` 仅保留缺口证据，不映射到 Giant Belt、Giant Slayer 或 Giant 敌人资源。
+精确挑战条件来自安装包静态 Progress / achievement / challenge 资源。`data/official-unlocks.json` 当前记录 59 条角色奖励映射，全部带有 `verified-static-text` 简中条件；原版 CSV 未覆盖的后补挑战与 DLC challenge 会用静态 `descriptionKey` 查询简中 `PHashTranslation`，再按 challenge 脚本规定的参数顺序展开占位符。`npm run unlocks:pending` 仍会维护无法可靠读取的新条目，当前输出 0 条。`npm run verify:unlocks` 反向报告已抽到但策略层尚未维护的官方角色解锁记录：当前 0 条 warning、0 条 pending-text。精确条件由 `data/official-unlocks.json` 单向生成 `src/officialUnlocks.js`，每个攻略对象直接引用该模块，不维护第二份文案，也不在对象创建后再次覆盖。已审计的策略层目录缺口会单独列入 `Audited catalog gaps`，避免和真正待处理 warning 混在一起；`Giant / CHARACTER_GIANT` 仅保留缺口证据，不映射到 Giant Belt、Giant Slayer 或 Giant 敌人资源。
 
 这不依赖当前电脑的存档解锁进度。安装包 `.pck` 是静态游戏数据；本机进度只会影响游戏内或存档里“你已经解锁了什么”，不会改变仓库中由安装包提取出的官方目录字段。除非后续改为读取存档或游戏 UI 截图，否则本机是否已经全解锁不会影响这些脚本的结果。

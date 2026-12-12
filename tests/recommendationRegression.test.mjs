@@ -17,7 +17,7 @@ const officialCatalog = JSON.parse(readFileSync("data/official-catalog.json", "u
 
 const TOP_N_BASELINES = {
   "lucky:normal20": {
-    weapons: ["slingshot", "lute", "rock", "pruner", "WEAPON_FLUTE"],
+    weapons: ["slingshot", "lute", "rock", "pruner", "WEAPON_PAN_FLUTE"],
     items: [
       "cyberball",
       "sifdsRelic",
@@ -30,7 +30,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "lucky:endless": {
-    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_POTATO_THROWER"],
+    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_PAN_FLUTE"],
     items: [
       "sifdsRelic",
       "babyGecko",
@@ -56,7 +56,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "knight:endless": {
-    weapons: ["sword", "spikyShield", "spear", "WEAPON_ROCK", "WEAPON_TRIDENT"],
+    weapons: ["sword", "spikyShield", "spear", "WEAPON_SHOVEL", "WEAPON_ROCK"],
     items: [
       "whetstone",
       "wings",
@@ -95,7 +95,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "engineer:normal20": {
-    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_CHAIN_GUN", "WEAPON_DRILL"],
+    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_AWL", "WEAPON_CROWBAR"],
     items: [
       "turret",
       "robotArm",
@@ -108,7 +108,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "engineer:endless": {
-    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_CHAIN_GUN", "WEAPON_DRILL"],
+    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_AWL", "WEAPON_CHAIN_GUN"],
     items: [
       "robotArm",
       "turret",
@@ -150,7 +150,7 @@ const TOP_N_BASELINES = {
   // Penguin 标签集合恰为 ["stat_hp_regeneration"]，属 hp_regeneration 组，
   // 游戏商店不会向 Druid 出售（标签集合精确相等规则，第三轮 P1-B 修正）。
   "druid:normal20": {
-    weapons: ["sickle", "pruner", "wand", "WEAPON_LUTE", "WEAPON_TORCH"],
+    weapons: ["sickle", "pruner", "wand", "WEAPON_LUTE", "WEAPON_SHOVEL"],
     items: [
       "crystal",
       "cauldron",
@@ -163,7 +163,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "druid:endless": {
-    weapons: ["sickle", "pruner", "wand", "WEAPON_LUTE", "WEAPON_TORCH"],
+    weapons: ["sickle", "pruner", "wand", "WEAPON_LUTE", "WEAPON_SHOVEL"],
     items: [
       "crystal",
       "cauldron",
@@ -176,7 +176,7 @@ const TOP_N_BASELINES = {
     ],
   },
   "wounded:normal20": {
-    weapons: ["smg", "slingshot", "taser", "WEAPON_TORCH", "WEAPON_LUTE"],
+    weapons: ["smg", "slingshot", "taser", "WEAPON_TORCH", "WEAPON_BLOWGUN"],
     items: [
       "tardigrade",
       "coupon",
@@ -209,7 +209,7 @@ const OPTION_BASELINES = [
     characterId: "lucky",
     modeId: "endless",
     options: { preferenceId: "damage" },
-    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_SHARP_TOOTH"],
+    weapons: ["lute", "slingshot", "pruner", "WEAPON_FLUTE", "WEAPON_BLOWGUN"],
     items: [
       "sifdsRelic",
       "babyGecko",
@@ -260,7 +260,7 @@ const OPTION_BASELINES = [
     characterId: "engineer",
     modeId: "normal20",
     options: { preferenceId: "engineering" },
-    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_CHAIN_GUN", "WEAPON_DRILL"],
+    weapons: ["wrench", "screwdriver", "WEAPON_CHAINSAW", "WEAPON_AWL", "WEAPON_CROWBAR"],
     items: [
       "turret",
       "robotArm",
@@ -295,7 +295,7 @@ const OPTION_BASELINES = [
     characterId: "wounded",
     modeId: "endless",
     options: { preferenceId: "ranged", unlockOptionId: "defaultOnly" },
-    weapons: ["smg", "slingshot", "taser", "WEAPON_CHAIN_GUN", "WEAPON_DOUBLE_BARREL_SHOTGUN"],
+    weapons: ["smg", "slingshot", "taser", "WEAPON_TRANQ_RIFLE", "WEAPON_CHAIN_GUN"],
     items: [
       "babyGecko",
       "coupon",
@@ -469,16 +469,30 @@ for (const mode of ["normal20", "endless"]) {
           assert.equal(candidate.scoredRecord.weaponType, 1);
           assert.ok(candidate.official.records.every((r) => r.weaponType === 1));
         }
+        for (const { official } of [...guide.allWeaponCandidates, ...guide.allItemCandidates]) {
+          assert.ok(official.sources.every((source) => source === "base" || dlcOptionId === "allowDlc" || dlcOptionId === source));
+          assert.ok(!official.records.some((r) => r.kind === "item" && r.sourcePackage === "primalDread" && r.canBeLooted === false));
+        }
         checkedOptions++;
       }
     }
   }
 }
-assert.equal(checkedOptions, 48);
-assert.equal(imports, 978);
+assert.equal(checkedOptions, 96);
+assert.equal(imports, 1139);
+assert.equal(getAvailableCharacters().length, 74);
+for (const [id, excluded] of [["variant", "meca"], ["droid", "mutant"]]) {
+  const guide = generateStrategyGuide(id, "normal20", { officialCatalog });
+  assert.ok(guide.allItemCandidates.every((c) => c.official.records.every((r) => r.evolutionRoute !== excluded)));
+}
+for (const [id, expected] of [["arsonist", "WEAPON_MOLOTOV"], ["archaeologist", "WEAPON_SHOVEL"]]) {
+  const guide = generateStrategyGuide(id, "normal20", { officialCatalog });
+  assert.equal(guide.recommendedWeapons[0].official.nameKey, expected);
+}
+assert.match(generateStrategyGuide("survivor", "endless", { officialCatalog }).weaponRouteNote, /商店不出售武器/);
 console.log(`[目录] ${imports} 张攻略卡可按评分阶级带入，所有候选均符合角色限制`);
 
-// P1-9 / R4 / F3：全部 64 个官方角色的独立专家基准（fixture 与输出解耦，非循环论证）。
+// P1-9 / R4 / F3：全部 74 个官方角色的独立专家基准（fixture 与输出解耦，非循环论证）。
 // 正向（mustInclude）：fixture 中记录的核心候选（含排名）必须出现在输出中，且排名不越界；
 // 负向（mustExclude）：官方目录中该角色的禁用项不得出现。
 // fixture 存于 tests/fixtures/recommendationBaseline.json（独立于运行时输出，
@@ -610,7 +624,7 @@ function findBannedViolations(characterId, modeId, candidates, bannedIds) {
   }
   assert.ok(positiveChecked > 0, "应检查到正向基准");
   console.log(
-    `[P1-9] 64 角色独立基准：正向 ${positiveChecked} 项（含排名 ${rankChecked}）、` +
+    `[P1-9] 74 角色独立基准：正向 ${positiveChecked} 项（含排名 ${rankChecked}）、` +
       `负向 ${negativeChecked} 项（nameKey + 禁用组标记，全部真实可命中）、` +
       `升级商店禁用 ${upgradeChecked} 项（存在性校验，不计入候选级断言），全部通过`,
   );

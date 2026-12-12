@@ -607,7 +607,7 @@ const officialUnlocks = JSON.parse(readFileSync("data/official-unlocks.json", "u
     {},
     "all currently extracted character unlock descriptions should be verified static text",
   );
-  assert.equal(officialUnlocks.summary.verifiedStaticText, 54);
+  assert.equal(officialUnlocks.summary.verifiedStaticText, 59);
   assert.equal(officialUnlocks.summary.pendingText, 0);
   const buccaneerUnlock = officialUnlocks.records.find((record) => record.characterId === "buccaneer");
   const buccaneer = getAvailableCharacters().find((character) => character.id === "buccaneer");

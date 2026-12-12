@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
 import { pathToFileURL } from "node:url";
-import { buildSourceMetadata } from "./extraction-metadata.mjs";
+import { buildSourceMetadata, BUNDLED_SETS, hasBundledDlc } from "./extraction-metadata.mjs";
 import { atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
 import {
   EXTRACTION_SCHEMA_VERSION,
@@ -18,25 +18,14 @@ const defaultInstallDir = join(
 
 const installDir = process.env.BROTATO_INSTALL_DIR || defaultInstallDir;
 const outputPath = process.env.BROTATO_CATALOG_OUTPUT || "data/official-catalog.json";
-const packageInputs = [
-  {
-    id: "base",
-    path: join(installDir, "Brotato.app/Contents/Resources/Brotato.pck"),
-  },
-  {
-    id: "abyssalTerrors",
-    path: join(installDir, "BrotatoAbyssalTerrors.pck"),
-  },
-];
 
 function readPackage(path) {
   if (!existsSync(path)) return null;
   const bytes = readFileSync(path);
   const decoder = new TextDecoder("utf-8", { fatal: false });
-  const text = decoder.decode(bytes);
 
   if (bytes.slice(0, 4).toString("ascii") !== "GDPC") {
-    return { text, resources: new Map() };
+    return { text: decoder.decode(bytes), resources: new Map() };
   }
 
   const fileCount = bytes.readUInt32LE(84);
@@ -63,7 +52,7 @@ function readPackage(path) {
     }
   }
 
-  return { text, resources };
+  return { text: "", resources };
 }
 
 function asBool(value) {
@@ -100,7 +89,7 @@ function getResourceRef(block, key) {
 }
 
 function getArrayRefs(block, key) {
-  const match = block.match(new RegExp(`${key} = \\[([^\\]]*)\\]`));
+  const match = block.match(new RegExp(`(?:^|\\s)${key} = \\[([^\\]]*)\\]`));
   if (!match) return [];
   return [...match[1].matchAll(/ExtResource\(\s*(\d+)\s*\)/g)].map((item) =>
     Number(item[1]),
@@ -108,7 +97,7 @@ function getArrayRefs(block, key) {
 }
 
 function getArrayStrings(block, key) {
-  const match = block.match(new RegExp(`${key} = \\[([^\\]]*)\\]`));
+  const match = block.match(new RegExp(`(?:^|\\s)${key} = \\[([^\\]]*)\\]`));
   if (!match) return [];
   return [...match[1].matchAll(/"([^"]+)"/g)].map((item) => item[1]);
 }
@@ -181,10 +170,17 @@ const RELATED_RESOURCE_KEYS = [
   "burning_data",
   "explosion_effect",
   "landmine_effect_stat",
+  "structure_effect",
   "stats",
 ];
 
 const RELATED_NUMBER_FIELDS = [
+  "nb_darts",
+  "radius",
+  "damage_multiplier",
+  "bonus_damage_per_fruit",
+  "fuse_duration",
+  "puddle_lifetime",
   "value2",
   "interval",
   "duration_secs",
@@ -245,6 +241,13 @@ function parseRelatedResource(path, block, resources, seen = new Set()) {
     const nested = parseRelatedResource(refPath, refBlock, resources, nextSeen);
     if (nested) result[key] = nested;
   });
+
+  if (getString(resourceBlock, "text_key") === "effect_turret_damage_taken") {
+    const hit = getArrayRefs(resourceBlock, "effects")
+      .map((id) => resources.get(extResources[id]?.path))
+      .find((entry) => entry && getString(entry, "custom_key") === "enemy_percent_damage_taken");
+    if (hit) result.onHit = parseNumberFields(hit, ["value", "duration_secs", "max_stacks"]);
+  }
 
   Object.keys(result).forEach((key) => {
     if (result[key] === null || (Array.isArray(result[key]) && !result[key].length)) {
@@ -308,7 +311,7 @@ function parseEffectDetail(path, block, resources, seen = new Set()) {
   });
   if (Object.keys(relatedResources).length) effect.relatedResources = relatedResources;
 
-  const subEffects = getArrayRefs(resourceBlock, "sub_effects")
+  const subEffects = getArrayRefs(resourceBlock, effect.textKey === "effect_turret_damage_taken" ? "effects" : "sub_effects")
     .map((ref) => extResources[ref]?.path)
     .filter(Boolean)
     .map((subEffectPath) =>
@@ -439,18 +442,47 @@ function normalizeRecord(kind, block, sourcePackage, resources = new Map()) {
   return record;
 }
 
-function parsePackage(pkg, sourcePackage) {
+// 按道具集的实际成员归类，不能靠目录前缀判断（DLC 2 与本体共用目录）。
+function bundledSources(resources) {
+  const sources = new Map();
+  for (const [source, path] of Object.entries(BUNDLED_SETS)) {
+    const before = sources.size;
+    const block = resources.get(path);
+    const refs = collectExtResources(block);
+    for (const key of ["items", "characters", "weapons", "mutant_items", "meca_items", "evolution_items"]) {
+      for (const id of getArrayRefs(block, key)) {
+        const member = refs[id]?.path;
+        if (!member || !resources.has(member)) throw new Error(`道具集 ${path} 缺少资源 ${member ?? id}`);
+        if (sources.has(member)) throw new Error(`道具集重复收录资源 ${member}`);
+        sources.set(member, { source, group: key });
+      }
+    }
+    if (sources.size === before) throw new Error(`道具集无可用资源 ${path}`);
+  }
+  return sources;
+}
+
+function parsePackage(pkg, packageId, bundled) {
   const records = [];
+  const sources = bundled ? bundledSources(pkg.resources) : new Map();
   const resourceBlocks = pkg.resources.size
-    ? [...pkg.resources.values()]
+    ? pkg.resources
     : pkg.text.split("[gd_resource").map((partialBlock) => `[gd_resource${partialBlock}`);
 
-  resourceBlocks.forEach((block) => {
+  resourceBlocks.forEach((block, path) => {
+    const membership = sources.get(path);
+    const sourcePackage = membership?.source ?? packageId;
     const itemId = getString(block, "my_id");
     if (!itemId) return;
 
     if (itemId.startsWith("item_")) {
-      records.push(normalizeRecord("item", block, sourcePackage, pkg.resources));
+      const item = normalizeRecord("item", block, sourcePackage, pkg.resources);
+      if (["mutant_items", "meca_items"].includes(membership?.group)) {
+        item.evolutionRoute = membership.group === "mutant_items" ? "mutant" : "meca";
+      }
+      const requiredStat = getString(block, "required_dlc_stat");
+      if (requiredStat) item.requiredDlcStat = requiredStat;
+      records.push(item);
     } else if (itemId.startsWith("weapon_")) {
       records.push(normalizeRecord("weapon", block, sourcePackage, pkg.resources));
     } else if (itemId.startsWith("character_")) {
@@ -488,14 +520,17 @@ export function extractCatalog({ installDir: dir, partial = false } = {}) {
   const records = [];
   const sets = [];
 
+  let bundled = false;
   inputs.forEach((input) => {
+    if (bundled) return;
     const pkg = readPackage(input.path);
     if (!pkg) {
       missingPackages.push(input.id);
       return;
     }
     loadedPackages.push(input);
-    records.push(...parsePackage(pkg, input.id));
+    bundled = input.id === "base" && hasBundledDlc(pkg.resources);
+    records.push(...parsePackage(pkg, input.id, bundled));
     sets.push(...parseSets(pkg, input.id));
   });
 
@@ -523,7 +558,7 @@ export function extractCatalog({ installDir: dir, partial = false } = {}) {
 
   const catalog = {
     schemaVersion: EXTRACTION_SCHEMA_VERSION,
-    sourceMetadata: buildSourceMetadata(dir, inputs),
+    sourceMetadata: buildSourceMetadata(dir, loadedPackages),
     packages: loadedPackages.map((sourcePackage) => ({
       id: sourcePackage.id,
       file: basename(sourcePackage.path),

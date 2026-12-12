@@ -11,7 +11,6 @@ import { SCALING_STATS } from "../calculator.js";
 
 export const OFFICIAL_STAT_TO_PLAN_STAT = {
   ...SCALING_STATS,
-  stat_hp_regeneration: "hpRegen",
   stat_percent_damage: "damagePercent",
   stat_crit_chance: "critChance",
   harvesting_growth: "harvesting",

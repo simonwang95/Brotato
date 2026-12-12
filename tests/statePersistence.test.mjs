@@ -14,6 +14,17 @@ import {
 import { DEFAULT_STATS, DEFAULT_WEAPON, DEFAULT_ITEM_DELTA } from "../src/calculator.js";
 import { DEFAULT_COMBAT_CONTEXT } from "../src/scenarioData.js";
 
+// 第 16 个缩放字段追加后，原 15 位 v2 链接保留护甲并清零生命再生。
+{
+  const sc = [...Array(14).fill(0), 47];
+  for (const extra of [[], [125]]) {
+    const parsed = parseShareHash("#simulator?v=2&sc=" + [...sc, ...extra].join(","));
+    assert.deepEqual(parsed.errors, []);
+    assert.equal(parsed.draft.weapon.scaling.armor, 47);
+    assert.equal(parsed.draft.weapon.scaling.hpRegen, extra[0] ?? 0);
+  }
+}
+
 // Node 没有 localStorage：用 Map 打桩（模块只在函数内访问存储）。
 const store = new Map();
 globalThis.localStorage = {

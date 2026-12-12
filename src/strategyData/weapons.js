@@ -381,4 +381,22 @@ export const WEAPONS = {
     tags: ["Precise", "Melee"],
     statNote: "主要看近战伤害、暴击率和攻速；适合暴击近战或生物类路线。",
   },
+  shovel: {
+    id: "shovel", name: "Shovel", cnName: "铲子", type: "近战",
+    tags: ["Blunt", "Support", "Melee"],
+    unlock: "Primal Dread 武器，需解锁。",
+    statNote: "近战伤害和幸运共同缩放，击杀时有机会挖出箱子。",
+  },
+  molotov: {
+    id: "molotov", name: "Molotov Cocktail", cnName: "莫洛托夫鸡尾酒",
+    officialNameKey: "WEAPON_MOLOTOV", type: "元素",
+    tags: ["Fire", "Elemental", "Ranged"],
+    unlock: "Primal Dread 默认武器。",
+    statNote: "元素缩放，火焰池的持续伤害未计入直接命中。",
+  },
+  machinegun: {
+    id: "machinegun", name: "Machinegun", cnName: "机枪", type: "远程",
+    tags: ["Heavy", "Gun", "Ranged"],
+    unlock: "Primal Dread 默认武器。",
+  },
 };

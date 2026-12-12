@@ -608,6 +608,7 @@ function matchesCompendiumFilters(row, kind) {
   const dlc = state.compendiumDlcFilter;
   if (dlc === "dlc" && !isDlc) return false;
   if (dlc === "official" && isDlc) return false;
+  if (["abyssalTerrors", "primalDread"].includes(dlc) && !packages.includes(dlc)) return false;
 
   const tier = state.compendiumTierFilter;
   if (tier !== "all") {
@@ -852,8 +853,10 @@ function renderCompendiumFilterBar() {
     <div class="compendium-filters">
       ${sel("compendium-filter-dlc", state.compendiumDlcFilter, [
         ["all", "全部来源"],
-        ["official", "仅官方"],
+        ["official", "仅原版"],
         ["dlc", "仅 DLC"],
+        ["abyssalTerrors", "深海魔怪"],
+        ["primalDread", "Primal Dread"],
       ])}
       ${sel("compendium-filter-tier", state.compendiumTierFilter, [
         ["all", "全部阶级"],
@@ -1049,7 +1052,7 @@ function renderStrategyGuide() {
   const dataStatusNotes = [
     "场景评分取角色目标区间中点，未给目标的属性按 0 计算。带入武器时保留模拟器当前面板与场景。",
     state.catalogLoadState === "loaded" && state.officialCatalog
-      ? `官方目录已载入（${state.officialCatalog.sourceMetadata?.productVersion ?? "版本待核对"}）：${state.officialCatalog.summary.total} 条记录，原版 ${state.officialCatalog.summary.byPackage.base} 条，深海魔怪 ${state.officialCatalog.summary.byPackage.abyssalTerrors} 条。`
+      ? `官方目录已载入（${state.officialCatalog.sourceMetadata?.productVersion ?? "版本待核对"}）：${state.officialCatalog.summary.total} 条记录，原版 ${state.officialCatalog.summary.byPackage.base} 条，深海魔怪 ${state.officialCatalog.summary.byPackage.abyssalTerrors ?? 0} 条，Primal Dread ${state.officialCatalog.summary.byPackage.primalDread ?? 0} 条。`
       : state.catalogLoadState === "error"
         ? `官方目录未载入${state.catalogLoadError ? `（${state.catalogLoadError}）` : ""}：攻略使用手写数据。`
         : "官方目录载入中；未载入时，攻略仍使用手写数据。",

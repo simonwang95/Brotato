@@ -29,6 +29,17 @@ function groupValue(group, field, effect) {
 
 const groups = [
   {
+    id: "primal-conditional",
+    status: "partial-static-decode",
+    impactScope: "静态资源提供触发条件或分支参数。实际命中、触发频次和随机分支概率不折算为固定 DPS。",
+    matches: (effect) => ["EFFECT_CARBON_BOW_RANDOM_SCALING", "EFFECT_BOOMERANG_RETURN",
+      "EFFECT_WEAPON_DOUBLE_DAMAGE_IF_STAT", "EFFECT_SPAWN_TURRET_EVERY_KILLED_ENEMIES",
+      "EFFECT_DEFLECT_PROJECTILES", "EFFECT_CRIT_ON_WHIP_TIP", "EFFECT_STICKY_GRENADE_EXPLODE",
+      "EFFECT_CARBON_BOW_ENGINEERING", "effect_explode_on_evolved_death",
+      "effect_spines_on_hit", "effect_turret_damage_taken", "effect_dart_trap"].includes(effect.textKey) ||
+      (effect.key === "mutation_fruit_chance" && effect.textKey === "[EMPTY]"),
+  },
+  {
     id: "pet-static-parameters",
     status: (effect) =>
       petHasStaticDamageParameters(effect)
@@ -41,7 +52,8 @@ const groups = [
     id: "burning",
     status: "partial-static-decode",
     impactScope: "关联燃烧资源提供伤害、概率、持续时间、缩放与基础传播数。实际跳数、叠加和传播触发链待校验。",
-    matches: (effect) => /burning_effect|item_exploding_and_burn_effect/.test(effect.scriptPath ?? ""),
+    matches: (effect) => /burning_effect|item_exploding_and_burn_effect/.test(effect.scriptPath ?? "") ||
+      ["FIRE_EXPLOSION", "EFFECT_FIRE_PUDDLE_ON_BURNING_DEATH", "effect_fire_trail", "EFFECT_BURNING", "EFFECT_FIRE_PUDDLE_ON_HIT"].includes(effect.textKey),
   },
   {
     id: "slow-zone",

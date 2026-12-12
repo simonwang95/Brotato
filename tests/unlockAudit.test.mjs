@@ -8,7 +8,7 @@ const warningsSection = output.split("\nAudited catalog gaps:")[0] ?? output;
 
 assert.match(
   output,
-  /Static unlock records: 54; unmaintained in strategy layer: 0\./,
+  /Static unlock records: 59; unmaintained in strategy layer: 0\./,
   "unlock verifier should report every official unlock record as maintained",
 );
 assert.match(
@@ -38,7 +38,7 @@ assert.doesNotMatch(
 );
 assert.match(
   output,
-  /Checked 44 weapons, 49 items, 65 characters\./,
+  /Checked 47 weapons, 49 items, 75 characters\./,
   "unlock verifier should include the maintained Beast Master and Wounded guides",
 );
 assert.match(

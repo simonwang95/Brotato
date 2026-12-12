@@ -106,7 +106,7 @@ function buildStexFile() {
 }
 
 // 完整 base .pck：1 武器 + 1 道具 + 1 角色 + 图标 + 翻译 + 挑战 + CSV。
-function buildBasePck({ includeZh = true, includeIcons = true, includeEffect = true } = {}) {
+function buildBasePck({ includeZh = true, includeIcons = true, includeEffect = true, bundled = false } = {}) {
   const files = [];
 
   // 武器（可选带一个燃烧效果，用于复杂效果清单）
@@ -253,6 +253,18 @@ function buildBasePck({ includeZh = true, includeIcons = true, includeEffect = t
     ),
   });
 
+  if (bundled) {
+    for (const [marker, set, group, member] of [
+      ["dlc_1/dlc_data", "dlc1_abyssal_terrors", "items", "all"],
+      ["dlc_2/dlc_2_data", "dlc2_primal_dread", "weapons", "weapons"],
+    ]) {
+      files.push({ path: `res://dlcs/${marker}.tres`, data: Buffer.from("[resource]") });
+      files.push({
+        path: `res://updates/item_sets/${set}_set.tres`,
+        data: Buffer.from(`[ext_resource path="res://items/${member}/test/test_data.tres" type="Resource" id=1]\n[resource]\n${group} = [ ExtResource( 1 ) ]`),
+      });
+    }
+  }
   return buildPck(files);
 }
 
@@ -422,6 +434,25 @@ function cleanup(...dirs) {
   );
   assert.equal(after, before, "抽取失败（缺图标未白名单）时 data 应保持不变");
   cleanup(repo, install);
+}
+
+// 合并包不要求旧 DLC 文件。即便仍残留旧包，也不能重复导入。
+for (const dlcPck of [null, buildBasePck()]) {
+  const repo = setupFakeRepo();
+  const install = setupFakeInstall({ basePck: buildBasePck({ bundled: true }), dlcPck });
+  try {
+    const result = runScript("extract-all.mjs", ["--write"], { installDir: install, cwd: repo });
+    assert.equal(result.status, 0, result.stderr);
+    const read = (name) => JSON.parse(readFileSync(join(repo, "data", `official-${name}.json`), "utf8"));
+    assert.deepEqual(read("catalog").summary.byPackage, { base: 1, abyssalTerrors: 1, primalDread: 1 });
+    for (const name of ["catalog", "localization", "unlocks"]) {
+      assert.deepEqual(read(name).sourceMetadata.packages.map((pkg) => pkg.id), ["base"]);
+    }
+    assert.equal(read("localization").summary.missing, 0);
+    assert.ok(read("catalog").records.every((row) => row.imageAssetPath));
+  } finally {
+    cleanup(repo, install);
+  }
 }
 
 // ===== 测试 4：完整抽取 → 成功，产物互相一致，数据更新，无暂存残留 =====

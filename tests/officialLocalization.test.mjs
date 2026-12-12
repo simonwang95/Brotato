@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 
 const localization = JSON.parse(readFileSync("data/official-localization.json", "utf8"));
 
-assert.equal(localization.sourceMetadata.productVersion, "1.1.12.0.beta-3");
-assert.equal(localization.sourceMetadata.packages.length, 2);
+assert.equal(localization.sourceMetadata.productVersion, "1.2.0.6");
+assert.equal(localization.sourceMetadata.packages.length, 1);
 
 assert.equal(
   localization.summary.byKind.weapon.localized,
@@ -18,16 +18,16 @@ assert.equal(
 );
 assert.equal(localization.summary.localized, localization.summary.total);
 assert.equal(localization.summary.missing, 0);
-assert.equal(localization.summary.bySource["translation-key"], 386);
+assert.equal(localization.summary.bySource["translation-key"], 457);
 assert.equal(localization.summary.bySource["manual-override"], 1);
 assert.ok(
   Object.values(localization.entries).every((entry) => entry.cnName),
   "every official catalog name key should have a verified Chinese name",
 );
-assert.equal(localization.summary.byKind.character.total, 64);
+assert.equal(localization.summary.byKind.character.total, 74);
 assert.equal(
   localization.summary.byKind.character.localized,
-  64,
+  74,
   "official character localization should cover every catalog key from static translations",
 );
 

@@ -38,7 +38,21 @@ export const DLC_OPTIONS = {
     id: "allowDlc",
     label: "允许 DLC",
     allowDlc: true,
-    note: "允许推荐深海魔怪等 DLC 内容。",
+    note: "允许推荐深海魔怪和 Primal Dread 内容。",
+  },
+  abyssalTerrors: {
+    id: "abyssalTerrors",
+    label: "原版 + 深海魔怪",
+    allowDlc: true,
+    source: "abyssalTerrors",
+    note: "推荐范围为原版与深海魔怪。",
+  },
+  primalDread: {
+    id: "primalDread",
+    label: "原版 + Primal Dread",
+    allowDlc: true,
+    source: "primalDread",
+    note: "推荐范围为原版与 Primal Dread。",
   },
   baseOnly: {
     id: "baseOnly",

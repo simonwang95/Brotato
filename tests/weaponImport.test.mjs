@@ -134,10 +134,11 @@ const dimensions = {
   "stat_speed": "speed",
   "stat_dodge": "dodge",
   "stat_harvesting": "harvesting",
-  "stat_armor": "armor"
+  "stat_armor": "armor",
+  "stat_hp_regeneration": "hpRegen"
 };
 const panel = Object.fromEntries(Object.values(dimensions).map((key, i) => [key, 2 * i + 3]));
-assert.equal(weapons.length, 258);
+assert.equal(weapons.length, 321);
 for (const record of weapons) {
   const { damage, scalingStats } = record.stats;
   const expected = scalingStats.reduce((sum, { stat, value }) => sum + panel[dimensions[stat]] * value, damage);

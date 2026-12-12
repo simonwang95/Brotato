@@ -32,31 +32,33 @@
 - `data/official-catalog.json` 先提供完整角色/武器/道具 `nameKey`、来源包、阶数、价格、套装和效果路径。
 - `data/official-localization.json` 维护 `nameKey -> 官方中文名`，由本机安装包的英文/中文 translation 资源合并生成。
 - `src/strategyData.js` 只维护当前策略会引用到的类型、定位、路线说明和推荐理由；角色 `unlock` 文案统一由 `data/official-unlocks.json` 生成 `src/officialUnlocks.js`，避免手写攻略文案和官方静态条件漂移。
-- `data/official-unlocks.json` 由 `npm run extract:unlocks` 从安装包静态 challenge / achievement 资源生成。该数据不读取玩家存档，不受本机解锁进度影响。原版 CSV 未覆盖的描述会按 `descriptionKey` 查询简中 `PHashTranslation`，并用 challenge 的 `value`、`stat`、`additional_args` 展开占位符。当前 54 条记录全部有 `verified-static-text` 简中条件。
+- `data/official-unlocks.json` 由 `npm run extract:unlocks` 从安装包静态 challenge / achievement 资源生成。该数据不读取玩家存档，不受本机解锁进度影响。原版 CSV 未覆盖的描述会按 `descriptionKey` 查询简中 `PHashTranslation`，并用 challenge 的 `value`、`stat`、`additional_args` 展开占位符。当前 59 条记录全部有 `verified-static-text` 简中条件。
 - 静态文本非空不代表语义必然正确。若同一条 challenge 的官方英文和简中条件明确冲突，抽取器会在记录的 `textCorrection` 中保留原始简中、英文条件和纠正原因，再由同一份 JSON 生成攻略文案；当前已审计 `chal_hungry` 的 consumables/武器冲突。
 - `data/official-unlock-pending.json` 由 `npm run unlocks:pending` 从 `data/official-unlocks.json` 的 `pending-text` 记录派生。当前清单为 0 条；后续新增但无法可靠读取的文本仍会保留 source package、官方角色 key、攻略维护状态、challenge key、数值和核验动作。
 - `npm run localization:coverage` 用来检查官方图鉴里还有哪些角色、武器、道具没有进入本地化维护表。
-- `npm run extract:localization` 可以重新从本机安装包生成本地化表。脚本优先用官方 `nameKey` 按 Godot 双哈希规则直接查询未压缩简中消息，不再用跨语言内部哈希碰撞做名称 join；当前 386 条来自 `translation-key`，仅 `ITEM_RETROMATIONS_HOODIE` 使用已确认的 `manual-override`。
-- 当前本地化表已覆盖官方目录里的 79 个武器、244 个物品和 64/64 个角色。后续如果官方目录新增条目，无法可靠读取的名称要继续留在覆盖率报告中，不要凭直觉填入。
+- `npm run extract:localization` 可以重新从本机安装包生成本地化表。脚本优先用官方 `nameKey` 按 Godot 双哈希规则直接查询未压缩简中消息，不再用跨语言内部哈希碰撞做名称 join；当前 457 条来自 `translation-key`，仅 `ITEM_RETROMATIONS_HOODIE` 使用已确认的 `manual-override`。
+- 当前本地化表已覆盖官方目录里的 96 个武器、288 个物品和 74/74 个角色。后续如果官方目录新增条目，无法可靠读取的名称要继续留在覆盖率报告中，不要凭直觉填入。
 - `data/official-catalog.json`、`data/official-localization.json` 和 `data/official-unlocks.json` 都携带 `sourceMetadata`：包括抽取器版本、抽取时间、产品版本、输入包大小和 SHA-256；证据边界明确为静态安装包，不包含存档或当前解锁进度。
 - `npm run official-data:diff` 默认将工作区的目录（含按 `setId` 比较的套装）、本地化、解锁和复杂效果记录与 `HEAD` 比较，报告记录新增/删除/修改以及提取器版本、产品版本、输入包哈希变化。纯 `extractedAt` 变化不会形成语义差异；可用 `--ref <git-ref>` 更换基线，或用 `--fail-on-change` 供自动校验拦截未审计更新。
 - 角色图鉴特性来自官方目录里的 stat/effect key。目录抽取器只从最终 `[resource]` 读取主效果字段，避免把前置 `[sub_resource]` 的 `arg_key/arg_value` 当成主效果；可稳定读取的 `key/value/statScaled/nbStatScaled/stat/statNb` 以及关联武器、爆炸、燃烧和地雷资源参数会精确格式化，仍无法解释的内部参数才保守显示。
-- `data/official-effect-decoding.json` 记录每个已命中的复杂效果的 `resourcePath`、`effectKey`、脚本路径、静态参数、子效果、影响边界和状态。生成器复用图鉴格式化函数，所有仍显示“待解码/未知”的效果都会进入清单；专门规则未覆盖的条目归入 `unclassified-runtime-effect`，不能静默遗漏。当前 129 条记录中有 61 条 `decoded-static-parameters`、61 条 `partial-static-decode` 和 7 条 `pending-runtime-decode`，未分类记录为 0。宠物静态模型明确不假设触发次数、命中率、宠物数量或存活时间；地雷使用父资源的生成间隔而不是内部伤害资源冷却。`Giant Belt` 已由 `value/value2` 与官方简中模板确认普通目标当前生命 10%、Boss/精英 1%，但仍只作为当前生命伤害潜力，不伪装成固定 DPS。
+- `data/official-effect-decoding.json` 记录每个已命中的复杂效果的 `resourcePath`、`effectKey`、脚本路径、静态参数、子效果、影响边界和状态。生成器复用图鉴格式化函数，所有仍显示“待解码/未知”的效果都会进入清单；专门规则未覆盖的条目归入 `unclassified-runtime-effect`，不能静默遗漏。当前 194 条记录中有 68 条 `decoded-static-parameters`、119 条 `partial-static-decode` 和 7 条 `pending-runtime-decode`，未分类记录为 0。宠物静态模型明确不假设触发次数、命中率、宠物数量或存活时间；地雷使用父资源的生成间隔而不是内部伤害资源冷却。`Giant Belt` 已由 `value/value2` 与官方简中模板确认普通目标当前生命 10%、Boss/精英 1%，但仍只作为当前生命伤害潜力，不伪装成固定 DPS。
 - `npm run verify:unlocks` 用来校验策略层的默认解锁、需解锁和掉落池文案是否与官方目录状态冲突。脚本也会反向列出已抽到但策略层未维护的官方角色解锁记录；当前 Beast Master/Wounded 已有攻略模板，因此 warning 为 0。`Giant / CHARACTER_GIANT` 当前是记录在 `data/official-character-catalog-gaps.json` 的官方角色目录缺口，校验时单独列入 `Audited catalog gaps`，不按普通 warning 或映射失败处理。
 
 ## 本轮校准与版本边界
 
-2026-12-12 按仓库的 `1.1.12.0.beta-3` 目录复核了 64 个角色的普通和无尽模式。与 `1482b75` 对比，128 组中有 20 组的武器前五发生变化，物品前八未变。唯一的首选变化是厨师普通模式从火把变为勺子，原因是场景模型现已计入勺子的最大生命缩放。推荐分用于同一候选池内的比较，无法代替实战胜率。
+2026-12-12 按 `1.2.0.6` 目录复核 74 个角色的普通和无尽模式，共 148 组。与 `f4ec90e` 的 128 组旧攻略相比，91 组的武器前五因新增候选发生变化，例如幸运星的潘笛、工程师的锥子和撬棍。旧角色首选武器和物品前八均未改变。推荐分用于同一候选池内的比较，无法代替实战胜率。
 
-- 目录中的 258 条武器记录共使用 15 种缩放。场景评分使用该角色目标区间的中点，未给目标的属性（例如角色等级）按 0 计算。模拟器仅导入武器，保留玩家当前面板和所选场景。
+- 321 条武器记录共使用 16 种缩放。生命再生在分享协议末尾追加，旧版 4 位与 15 位缩放参数都能读取。场景评分使用该角色目标区间的中点，未给目标的属性（例如角色等级）按 0 计算。模拟器仅导入武器，保留玩家当前面板和所选场景。
 - 高生命加成沿用 Boss 50%、普通 25%、怪潮 20% 的命中占比假设。低生命加成按线性掉血初估，镰刀的额外伤害在目标生命低于 30% 时生效，默认采用 30% 命中占比。可以在高级武器参数中调整。
 - 附带投射物或燃烧与目标属性匹配时，只有主效果未覆盖的属性可以额外贡献 1 分，属性协同合计上限为 8 分。该加分不改变武器类型，也不将额外命中或燃烧跳数计入固定 DPS。
 - 砖块各阶命中破损概率均为 1%，掉落材料分别为 10、30、75、200。粒子加速器的命中减速与工程学关联，实际减速幅度和持续时间仍待确认。减速区域的 7 条记录只确认了作用于投射物周围的敌人。
-- `npm run verify:recommendations` 覆盖 978 张武器卡、完整候选池、实际评分阶级、1,642 项前列候选和 240 项禁用约束。正向快照由模型输出冻结，需先审阅变更原因，再运行 `node scripts/generate-recommendation-baseline.mjs`。目录系数验算和角色禁用断言独立于快照。
+- `npm run verify:recommendations` 覆盖 1,139 张武器卡、完整候选池、实际评分阶级、1,902 项前列候选和 352 项禁用约束。正向快照由模型输出冻结，需先审阅变更原因，再运行 `node scripts/generate-recommendation-baseline.mjs`。目录系数验算和角色禁用断言独立于快照。
 
-### 1.2.0.6 只读对照
+### 1.2.0.6 合并包与机制边界
 
-本机新版主包已经包含 DLC 路径。用旧抽取器只读扫描主包可识别 74 个角色记录，旧目录的 258 条武器基础 `stats` 均未变化。新版存在角色效果差异，例如 Ranger 的固定起始手枪已改为增加起始武器选择。当前攻略、解锁和评分基准仍采用上面的旧版目录。新版需要重新区分 DLC 来源、复核新增角色与效果，再一起更新策略和数据。只读名称核对支持合并包，原有整套写入仍要求两份独立输入包。
+新版主包包含两个 DLC。抽取器验证两套内容索引与 DLC 标记，按道具集成员标注每条记录的逻辑来源，物理输入只计一份主包。旧独立包布局仍需同时提供原版和深海魔怪。689 条记录中原版占 465 条，深海魔怪占 104 条，Primal Dread 占 120 条。旧目录的 258 条武器基础 `stats` 均未变化。游侠等五名角色的固定初始武器改为额外选择，幸存者从箱子获取武器。
+
+DLC 筛选可保留任一扩展与原版。对机械或异变限定角色，推荐前先排除相反路线的道具记录。孵化中间态、已使用的扫描仪等非掉落记录保留在图鉴。火焰池、回程命中、碳纤维弓的随机分支和进化收益只展示静态条件，未假设额外命中次数。
 
 CI 用 PR 的基线提交或推送前的提交检查空白与数据变化。有效的数据变动列入报告，无法比较、空白错误或回归检查失败会阻止通过。
 
@@ -64,7 +66,7 @@ CI 用 PR 的基线提交或推送前的提交检查空白与数据变化。有�
 
 1. 根据角色和模式读取基础计划，按危险等级调整最大生命、护甲、闪避、生命再生、生命窃取和移速目标。
 2. 按角色的武器栏、近战和远程限制、最低和最高阶级过滤分阶记录，再生成手写推荐的目录摘要。
-3. 如果官方目录已载入，把 79 个武器和 244 个物品按 `nameKey` 扩展成补充候选池；候选必须与手写路线标签、武器套装或角色目标数值有明确交集。
+3. 如果官方目录已载入，把 96 个武器和 288 个物品按 `nameKey` 扩展成补充候选池；候选必须与手写路线标签、武器套装或角色目标数值有明确交集。
 4. 按 DLC 输入过滤非原版内容。
 5. 按解锁物输入过滤非默认解锁内容。
 6. 按评分器对保留下来的条目排序。评分器会同时读取候选自身的 `tags`、计划附加的 `routeTags`、手写优先级、偏好关键词、官方解锁/掉落状态、稀有度、价格、套装、官方数值效果、场景模型收益和模式目标。
@@ -153,7 +155,7 @@ CI 用 PR 的基线提交或推送前的提交检查空白与数据变化。有�
 - `Vagabond（浪客）`：套装切换和多路线适配。
 - `Vampire（吸血鬼）`：生命消耗、治疗与伤害转换路线。
 
-DLC 角色的官方中文名来自本机深海魔怪安装包；默认/需解锁状态已用官方目录校验。`npm run extract:unlocks` 会映射 DLC challenge 奖励角色，并按 Godot `OptimizedTranslation` 的双哈希查表规则读取未压缩简中消息。当前 54 条静态角色挑战均已得到 verified-static-text；Beast Master 与 Wounded 已同步精确条件并完成宠物流/一击即死攻略模板。`Giant（巨人）` 当前不在 base+DLC 官方角色目录中，缺口证据记录在 `data/official-character-catalog-gaps.json`；图鉴和校验报告保留该证据，默认角色选择 API 则隐藏它。
+DLC 角色的官方中文名来自本机安装包中的两套 DLC 数据；默认/需解锁状态已用官方目录校验。`npm run extract:unlocks` 会映射 DLC challenge 奖励角色，并按 Godot `OptimizedTranslation` 的双哈希查表规则读取未压缩简中消息。当前 54 条静态角色挑战均已得到 verified-static-text；Beast Master 与 Wounded 已同步精确条件并完成宠物流/一击即死攻略模板。`Giant（巨人）` 当前不在 base+DLC 官方角色目录中，缺口证据记录在 `data/official-character-catalog-gaps.json`；图鉴和校验报告保留该证据，默认角色选择 API 则隐藏它。
 
 ## Lucky（幸运星）规则
 

@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { TextDecoder } from "node:util";
 import { pathToFileURL } from "node:url";
 import { atomicSwapDirectory, atomicWriteFile, makeStagingDir, removeStaging } from "./atomic-write.mjs";
+import { hasBundledDlc } from "./extraction-metadata.mjs";
 import { readImageAllowlist, validateCatalog } from "./validate-extraction.mjs";
 
 const defaultInstallDir = join(
@@ -85,12 +86,14 @@ export function extractAssets({ installDir: dir, catalog, partial = false, asset
     { id: "base", path: join(dir, "Brotato.app/Contents/Resources/Brotato.pck") },
     { id: "abyssalTerrors", path: join(dir, "BrotatoAbyssalTerrors.pck") },
   ];
-  const packages = new Map(
-    inputs
-      .map((input) => [input.id, readPackageResources(input.path)])
-      .filter(([, resources]) => resources),
-  );
-  const missingPackages = inputs
+  const packages = new Map();
+  for (const input of inputs) {
+    const resources = readPackageResources(input.path);
+    if (resources) packages.set(input.id, resources);
+    if (hasBundledDlc(packages.get("base"))) break;
+  }
+  const bundled = hasBundledDlc(packages.get("base"));
+  const missingPackages = bundled ? [] : inputs
     .filter((input) => !packages.has(input.id))
     .map((input) => input.id);
 
@@ -118,7 +121,7 @@ export function extractAssets({ installDir: dir, catalog, partial = false, asset
   const records = catalog.records.map((record) => {
     if (!record.iconResourcePath || !record.expectedImageAssetPath) return record;
 
-    const resources = packages.get(record.sourcePackage);
+    const resources = packages.get(bundled ? "base" : record.sourcePackage);
     const extracted = resources
       ? extractImportedTexture(resources, record.iconResourcePath)
       : null;

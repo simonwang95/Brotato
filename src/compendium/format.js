@@ -218,7 +218,105 @@ function formatBurning(effect, trigger) {
   return `${trigger}，${parts.join("，")}。实际跳数和传播触发链待解码`;
 }
 
+// 1.2 新增机制按静态模板分派，避免掉入通用数值分支而丢失触发条件。
+function formatPrimalEffect(effect) {
+  const { textKey, key, value: v, effectParameters: p = {}, relatedResources: r = {} } = effect;
+  const turret = (stats, hit) => {
+    const bonus = hit?.effectParameters ?? hit;
+    return `生成流血炮塔，每发造成 ${formatDamageProfile(stats)}，命中后 ${bonus?.duration_secs ?? "待解码"} 秒内目标额外承伤 ${hit?.value ?? "待解码"}%，最多 ${bonus?.max_stacks ?? "待解码"} 层`;
+  };
+  switch (textKey) {
+    case "EFFECT_DIG_SITES": return `每波出现 ${v} 个挖掘点，在点内停留 5–6 秒可挖出箱子`;
+    case "EFFECT_DIG_SITES_EVERY_X_WAVES": return `每 ${p.value2} 波生成 ${v} 个挖掘点，在点内停留 5–6 秒可挖出箱子`;
+    case "EFFECT_ITEM_BOX_RECYCLING_GAINS": return `回收箱子所得材料 ${signedNumber(v)}%`;
+    case "EFFECT_GAIN_STAT_FOR_EVERY_CRATE_COLLECTED": return `每收集一个箱子，经验获取 ${signedNumber(v)}%`;
+    case "FIRE_EXPLOSION": return formatBurning(effect, "爆炸留下火焰池，随爆炸范围增大");
+    case "EFFECT_FIRE_PUDDLE_ON_BURNING_DEATH": return formatBurning(effect, `燃烧中的敌人死亡时有 ${p.chance}% 概率留下火焰池`);
+    case "EFFECT_EXTRA_STARTING_WEAPON_CHOICES": return `额外选择 ${v} 件初始武器`;
+    case "FOG_OF_WAR_PERMANENT": return "雾气永久遮挡视野，逐波增多";
+    case "BURN_WEAPON": return "可点燃武器，扩大雾中视野";
+    case "BURN_WEAPON_GIVE_PRIMITIVE_BONUS": return "点燃武器按阶级为原始武器额外增加 1、2、4、8 点伤害";
+    case "EFFECT_MATERIALS_AS_HEALTH": return "受伤扣除材料，材料耗尽即死亡";
+    case "EFFECT_MECA_ONLY": return "只能向机械路线进化";
+    case "EFFECT_MECA_PARTS_ON_LEVEL_UP": return `升级时获得 ${v} 个机械部件`;
+    case "EFFECT_STAT_ON_LEVEL_UP": return `每次升级，${statLabel(key)} ${signedNumber(v)}%`;
+    case "EFFECT_NO_LEVEL_UPGRADES": return "升级时没有属性提升选项";
+    case "EFFECT_DUAL_EVOLUTION": return "进化点变化均为增加，同时提高机械和异变等级，敌人向两种路线进化的概率相同";
+    case "WEAPON_SET_BONUS": return `持有武器的对应套装加成 ${signedNumber(v)}`;
+    case "effect_gain_stat_every_killed_enemies_in_zone": return `增加一个狩猎区域，区内每击杀 ${v} 个敌人，总伤害 ${signedNumber(p.value2)}%`;
+    case "EFFECT_POACHER_ZONE_MATERIALS": return `狩猎区域内击杀掉落的材料 ${signedNumber(v)}%`;
+    case "EFFECT_CRATE_GIVE_WEAPON": return "箱子提供武器";
+    case "EFFECT_NO_WEAPON_IN_SHOP": return "商店不出售武器";
+    case "EFFECT_CRATE_CHANCE": return `找到箱子的概率 ${signedNumber(v)}%`;
+    case "TIME_SHIFT_ON_HIT": return "受伤时可以扭曲时间";
+    case "EFFECT_MIXING_UP_WAVE": return "部分波次顺序打乱，首尾两波固定";
+    case "effect_consumable_heal_percent": return `消耗品治疗量 ${signedNumber(v)}%`;
+    case "EFFECT_MUTANT_ONLY": return "只能向异变路线进化";
+    case "EFFECT_MUTATE_END_OF_WAVE": return `每波结束时自动异变 ${v} 次`;
+    case "EFFECT_MUTATE_ITEM_ON_EQUIP_CHANCE": return `装备物品时有 ${v}% 概率使其异变`;
+    case "MORE_HORDE": return "每 10 波额外出现 2 个敌群";
+    case "NO_CURE_BETWEEN_WAVE": return "波次之间不恢复生命";
+    case "NO_FRUIT_ATTRACTED_END_OF_WAVE": return "波次结束时不自动吸引水果";
+    case "EFFECT_PET_AMMOSAURUS": return "弹药恐龙使用你最强武器的复制品";
+    case "effect_turret_damage_taken": return turret(r.stats, effect.subEffects?.[0]);
+    case "[EMPTY]":
+      if (key === "fossil_count") return "计入化石数量";
+      if (key !== "mutation_fruit_chance") return null;
+      return "异变果掉落修正（隐藏效果，触发条件待解码）";
+    case "effect_mutation_fruit_chance": return `异变敌人掉落异变果的概率 ${signedNumber(v)}%`;
+    case "effect_dart_trap": return `每 ${p.spawn_cooldown} 秒生成飞箭陷阱，发射 ${p.nb_darts} 发飞箭，每发造成 ${formatDamageProfile(r.stats)}`;
+    case "EFFECT_DINO_EGG_1":
+    case "EFFECT_DINO_EGG_2":
+    case "EFFECT_DINO_EGG_3": return `保护恐龙蛋 ${textKey.at(-1)} 波后孵化为弹药恐龙`;
+    case "effect_heal_on_mutant_kill": return `击杀异变敌人时有 ${v}% 概率回复 1 生命`;
+    case "effect_explode_on_evolved_death": return `进化敌人死亡时有 ${formatFractionChance(p.chance)} 概率爆炸，造成 ${formatDamageProfile(r.stats)}`;
+    case "EFFECT_DAMAGE_TAKEN_ON_MATERIALS": return "生命归零后用材料承受伤害，材料耗尽即死亡";
+    case "EFFECT_MATERIAL_ON_EVOLVED_ENEMY_KILL": return `击杀进化敌人时获得 ${v} 材料`;
+    case "EFFECT_GAIN_STAT_FOR_EVERY_FOSSIL": return `每装备一件化石，${statLabel(key)} ${formatStatValue(key, v)}`;
+    case "EFFECT_MUTATION_COUNTS_AS_FOSSIL": return "视作化石";
+    case "EFFECT_PET_HUNGRY_HUNGRY_DINOSAUR": return `小恐龙造成 ${formatDamageProfile(r.weapon_stats)}，每吃一个水果永久增加 ${p.bonus_damage_per_fruit} 伤害`;
+    case "effect_spines_on_hit": return `受击时有 ${formatFractionChance(p.chance)} 概率发射 ${v} 根棘刺，每根造成 ${formatDamageProfile(r.weapon_stats)}`;
+    case "effect_slow_meca_on_hit": return `命中机械化敌人时减速 ${v}%，持续 ${p.value2} 秒`;
+    case "EFFECT_LIFEFORM_SCANNER": return "离开商店时将下一次精英事件替换为敌群事件";
+    case "effect_fire_trail": return formatBurning(effect, "身后留下火焰轨迹");
+    case "EFFECT_MULTIPLY_VALUE": return `装备时${statLabel(key)}乘以 ${v}`;
+    case "EFFECT_INSTANT_MECA_FRUIT_ATTRACTING": return `波次结束时有 ${v}% 概率吸引一个机械果`;
+    case "EFFECT_INSTANT_MUTANT_FRUIT_ATTRACTING": return `波次结束时有 ${v}% 概率吸引一个异变果`;
+    case "EFFECT_PET_MOSQUITOR": return `阿蚊环绕射击，造成 ${formatDamageProfile(r.weapon_stats)}，目标在 5 秒内额外承伤 30%，优先攻击未受影响的敌人`;
+    case "effect_temp_stat_while_being_in_puddle": return `处于泥潭时，${statLabel(key)} ${formatStatValue(key, v)}`;
+    case "EFFECT_PLASTIC_BOOTS": return "免疫泥潭影响";
+    case "effect_slow_time_when_below_hp": return `每波首次生命低于 ${p.hp_threshold}% 时，敌人和敌方投射物减速 ${v}%，持续 ${p.duration_secs} 秒`;
+    case "EFFECT_BURNING_STACKS": return "不同武器、宠物和炮塔造成的燃烧可叠加";
+    case "effect_bonus_crit_damage": return `暴击伤害倍率 ${signedNumber(v / 100)}`;
+    case "EFFECT_ENEMY_EVOLUTION_CHANCE_MECA": return "提高敌人机械化的概率";
+    case "EFFECT_ENEMY_EVOLUTION_CHANCE": return "提高敌人异变的概率";
+    case "EFFECT_ENEMY_PERCENT_DAMAGE_TAKEN_CHANCE": return `攻击有 ${p.chance}% 概率让目标在 ${p.duration_secs} 秒内额外承伤 ${v}%`;
+    case "EFFECT_DISMANTLE_PRICE": return `拆卸价格 ${signedNumber(v)}%`;
+    case "EFFECT_USED_LIFEFORM_SCANNER": return "已使用，已将精英事件替换为敌群事件";
+    case "EFFECT_CHARM_EVOLVED_ON_DEATH": return `进化敌人死亡时有 ${v}% 概率改为受到魅惑`;
+    case "EFFECT_MUTATE_INTO_BETTER_TIER_CHANCE": return `异变时有 ${v}% 概率改为更高阶物品，并复制原物品的一项效果到肿瘤`;
+    case "EFFECT_BOOMERANG_RETURN": return "飞回时可再次击中敌人";
+    case "EFFECT_CARBON_BOW_RANDOM_SCALING": return "每支箭随机选取一种缩放属性，属性越高越可能被选中";
+    case "EFFECT_CARBON_BOW_MELEE": return `近战分支减速 ${v}%，持续 ${p.duration} 秒`;
+    case "EFFECT_CARBON_BOW_RANGED": return `远程分支穿透 ${signedNumber(v)}`;
+    case "EFFECT_BURNING": return formatBurning(effect, "元素分支施加燃烧");
+    case "EFFECT_CARBON_BOW_ENGINEERING": return `工程分支有 ${v}% 概率掉落地雷，造成 ${formatDamageProfile(r.structure_effect?.stats)}`;
+    case "EFFECT_WEAPON_DOUBLE_DAMAGE_IF_STAT": return `${statLabel(effect.statName)}达到 ${v} 时，基础伤害变为 ${p.damage_multiplier} 倍`;
+    case "EFFECT_SPAWN_TURRET_EVERY_KILLED_ENEMIES": return `每波用该武器每击杀 ${v} 个敌人，${turret(r.structure_effect?.stats, r.structure_effect?.onHit)}`;
+    case "EFFECT_CRIT_ON_WHIP_TIP": return "连枷末端命中时必定暴击";
+    case "EFFECT_DEFLECT_PROJECTILES": return `将敌方投射物反弹向最近的敌人，造成 ${formatDamageProfile(r.weapon_stats)}`;
+    case "EFFECT_FIRE_PUDDLE_ON_HIT": return formatBurning(effect, `命中时生成持续 ${p.puddle_lifetime} 秒的火焰池`);
+    case "EFFECT_CRATE_DIG_CHANCE": return `用该武器击杀时有 ${v}% 概率挖出箱子`;
+    case "EFFECT_STICKY_GRENADE_EXPLODE": return `粘住目标 ${p.fuse_duration} 秒后爆炸，范围为基础值的 ${formatPercent(p.scale)}`;
+    case "effect_slow_area_on_hit": return `命中时令 ${p.radius} 范围内敌人减速 ${v}%，持续 ${p.duration} 秒`;
+    case "EFFECT_TIMED_SLOW_ON_HIT": return `命中减速 ${v}%，持续 ${p.duration} 秒`;
+    default: return null;
+  }
+}
+
 export function formatEffectDetail(effect, lookup) {
+  const primalText = formatPrimalEffect(effect);
+  if (primalText) return primalText;
   const characterText = formatCharacterEffect(effect, typeof lookup === "function" ? lookup : null);
   if (characterText) return characterText;
   const trigger = effectTextLabel(effect.textKey);

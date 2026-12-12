@@ -15,6 +15,7 @@ export const SCALING_STATS = {
   stat_dodge: "dodge",
   stat_harvesting: "harvesting",
   stat_armor: "armor",
+  stat_hp_regeneration: "hpRegen",
 };
 export const DAMAGE_TYPES = Object.values(SCALING_STATS);
 

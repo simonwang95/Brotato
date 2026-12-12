@@ -75,6 +75,7 @@ export const SCALING_FIELD_SCHEMAS = {
   dodge: { key: "dodge", label: "闪避缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
   harvesting: { key: "harvesting", label: "收获缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
   armor: { key: "armor", label: "护甲缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
+  hpRegen: { key: "hpRegen", label: "生命再生缩放 %", unit: "%", step: "any", min: -1000, max: 1000, integer: false, default: 0 },
 };
 
 // 道具变化量允许负值。

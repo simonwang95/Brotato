@@ -20,18 +20,21 @@ function catalogEffectLines(entry) {
   return [...(entry.detailedAttributes ?? []), ...(entry.tierEffectLines ?? [])];
 }
 
-assert.equal(compendium.characters.length, 65, "character compendium should include official-only records and the maintained Giant gap");
+assert.equal(compendium.characters.length, 75, "character compendium should include official-only records and the maintained Giant gap");
 const traitsFor = (id) => compendium.characters.find((r) => r.id === id).traits.join(" ");
 for (const entry of compendium.characters.filter((r) => r.officialFound)) {
   assert.equal(entry.cnName, localization.entries[entry.nameKey].cnName.trim());
   assert.doesNotMatch(entry.traits.join(" "), /[a-z]+_[a-z0-9_]+|materials|\[EMPTY\]/i);
 }
-assert.match(traitsFor("ranger"), /起始武器：手枪 T1.*不能持有近战武器/);
+assert.match(traitsFor("ranger"), /额外选择 1 件初始武器.*不能持有近战武器/);
+assert.match(traitsFor("poacher"), /每击杀 15 个敌人，总伤害 \+3%/);
+assert.match(traitsFor("droid"), /材料耗尽即死亡/);
+assert.match(traitsFor("arsonist"), /50% 概率留下火焰池/);
 assert.match(traitsFor("wildling"), /最高武器阶级：T2/);
 assert.match(traitsFor("demon"), /50% 的材料.*13 点换 1 点最大生命/);
 assert.match(traitsFor("cyborg"), /100% 的远程伤害.*1 点换 2 点工程学/);
-assert.equal(compendium.weapons.length, 79, "weapon compendium should group all official weapons");
-assert.equal(compendium.items.length, 244, "item compendium should group all official items");
+assert.equal(compendium.weapons.length, 96, "weapon compendium should group all official weapons");
+assert.equal(compendium.items.length, 288, "item compendium should group all official items");
 assert.ok(
   compendium.characters
     .filter((entry) => entry.officialFound)
@@ -45,7 +48,7 @@ assert.ok(
   const rawEffectLines = effectLines.filter((line) => RAW_CATALOG_EFFECT_PATTERN.test(line));
   const blankEffectLines = effectLines.filter((line) => /^T\d+\s*$/.test(line));
 
-  assert.equal(entries.length, 323, "effect audit should cover all 79 weapons and 244 items");
+  assert.equal(entries.length, 384, "effect audit should cover all 96 weapons and 288 items");
   assert.ok(effectLines.length > 1_500, "effect audit should cover the complete rendered line set");
   assert.deepEqual(rawEffectLines, [], "catalog effects should never expose internal resource keys");
   assert.deepEqual(blankEffectLines, [], "catalog effects should never render empty tier rows");

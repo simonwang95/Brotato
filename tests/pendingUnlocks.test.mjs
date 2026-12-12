@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 const unlocks = JSON.parse(readFileSync("data/official-unlocks.json", "utf8"));
 const pending = JSON.parse(readFileSync("data/official-unlock-pending.json", "utf8"));
 
-assert.equal(unlocks.sourceMetadata.productVersion, "1.1.12.0.beta-3");
-assert.equal(unlocks.sourceMetadata.packages.length, 2);
+assert.equal(unlocks.sourceMetadata.productVersion, "1.2.0.6");
+assert.equal(unlocks.sourceMetadata.packages.length, 1);
 
 const glutton = unlocks.records.find((record) => record.characterId === "glutton");
 assert.equal(glutton?.description, "Pick up 20 consumables during a run");

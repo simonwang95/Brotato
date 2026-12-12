@@ -232,7 +232,8 @@ export function entryAllowedByOptions(entry, options) {
   const { official } = entry;
   if (!official?.found) return true;
 
-  if (!options.dlc.allowDlc && official.sources?.some((source) => source !== "base")) {
+  if (official.sources?.some((source) => source !== "base" &&
+    (!options.dlc.allowDlc || (options.dlc.source && options.dlc.source !== source)))) {
     return false;
   }
 
@@ -254,9 +255,22 @@ export function allowedWeaponRecords(catalog, plan) {
   const noRanged = rules.some((e) => e.key === "no_ranged_weapons" && e.value > 0);
   const min = rules.find((e) => e.key === "min_weapon_tier")?.value ?? -Infinity;
   const max = rules.find((e) => e.key === "max_weapon_tier")?.value ?? Infinity;
+  // 过滤不可用的武器阶级。
   return catalog.records.filter((r) => r.kind !== "weapon" || (
     !noSlots && !(noMelee && r.weaponType === 0) && !(noRanged && r.weaponType === 1)
     && !(r.tier < min || r.tier > max)
+  ));
+}
+
+// 非掉落的孵化中间态、已使用物品与异变产物只在图鉴展示。
+export function allowedItemRecords(catalog, plan) {
+  const rules = officialCharacterEffects(plan);
+  const mecaOnly = rules.some((effect) => effect.key === "meca_only");
+  const mutantOnly = rules.some((effect) => effect.key === "mutant_only");
+  return catalog.records.filter((r) => r.kind !== "item" || (
+    !(r.sourcePackage === "primalDread" && r.canBeLooted === false)
+    && !(mecaOnly && r.evolutionRoute === "mutant")
+    && !(mutantOnly && r.evolutionRoute === "meca")
   ));
 }
 
